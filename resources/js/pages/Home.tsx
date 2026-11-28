@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import YandexMap from '@/components/YandexMap';
 import AdSlot, { type AdBanner } from '@/components/AdSlot';
 import ClinicCard from '@/components/ClinicCard';
@@ -60,6 +60,14 @@ export default function Home({
     const [clinics, setClinics] = useState(top_clinics);
     const [clinicsHasMore, setClinicsHasMore] = useState(top_clinics_has_more);
     const [clinicsLoading, setClinicsLoading] = useState(false);
+
+    useEffect(() => {
+        setClinics(top_clinics);
+        setClinicsHasMore(top_clinics_has_more);
+        setClinicsLoading(false);
+        // Список «ещё» живёт в state. При смене города его нужно собрать заново из props.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [city.slug]);
     const showHomeMap = home_map_active;
 
     const openServicePicker = (slug?: string) => {

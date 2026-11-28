@@ -90,8 +90,59 @@ class MaxLoginService
             'profile' => $this->serializeProfile($profile),
             'started_at' => $session['started_at'] ?? now()->toIso8601String(),
         ], self::TTL_SECONDS);
+        Cache::put($this->userKey($providerUserId), $plain, self::TTL_SECONDS);
 
         return true;
+    }
+
+    /**
+     * Телефон приходит отдельным сообщением после «Поделиться контактом».
+     * Ссылка на кабинет нужна и если сайт уже забрал первый код.
+     *
+     * @param  array<string, mixed>  $maxUser
+     */
+    public function cabinetUrlAfterContact(array $maxUser, ?string $phone): ?string
+    {
+        if (! $this->isEnabled()) {
+            return null;
+        }
+
+        $providerUserId = (string) ($maxUser['user_id'] ?? $maxUser['id'] ?? '');
+        if ($providerUserId === '') {
+            return null;
+        }
+
+        $existingCode = Cache::get($this->userKey($providerUserId));
+        if (is_string($existingCode) && $existingCode !== '') {
+            $updated = $this->status($existingCode);
+            if (($updated['status'] ?? '') === 'ready') {
+                $this->storePhone($existingCode, $phone);
+
+                return $this->status($existingCode)['complete_url'] ?? null;
+            }
+        }
+
+        $code = Str::random(32);
+        $profile = new SocialProfile(
+            provider: 'max',
+            providerUserId: $providerUserId,
+            email: null,
+            phone: $phone,
+            name: isset($maxUser['name']) ? (string) $maxUser['name'] : null,
+            avatar: isset($maxUser['avatar_url']) ? (string) $maxUser['avatar_url'] : null,
+            raw: $maxUser,
+            emailVerified: false,
+        );
+
+        Cache::put($this->sessionKey($code), [
+            'status' => 'ready',
+            'max_user_id' => $providerUserId,
+            'profile' => $this->serializeProfile($profile),
+            'started_at' => now()->toIso8601String(),
+        ], self::TTL_SECONDS);
+        Cache::put($this->userKey($providerUserId), $code, self::TTL_SECONDS);
+
+        return $this->status($code)['complete_url'] ?? null;
     }
 
     /**
@@ -130,7 +181,11 @@ class MaxLoginService
             return null;
         }
 
+        $maxUserId = $session['max_user_id'] ?? null;
         Cache::forget($key);
+        if (is_string($maxUserId) && $maxUserId !== '' && Cache::get($this->userKey($maxUserId)) === $code) {
+            Cache::forget($this->userKey($maxUserId));
+        }
 
         return $this->deserializeProfile($session['profile']);
     }
@@ -152,6 +207,27 @@ class MaxLoginService
     private function sessionKey(string $code): string
     {
         return 'max_login:'.$code;
+    }
+
+    private function userKey(string $maxUserId): string
+    {
+        return 'max_login_user:'.$maxUserId;
+    }
+
+    private function storePhone(string $code, ?string $phone): void
+    {
+        if ($phone === null || $phone === '') {
+            return;
+        }
+
+        $key = $this->sessionKey($code);
+        $session = Cache::get($key);
+        if (! is_array($session) || ! is_array($session['profile'] ?? null)) {
+            return;
+        }
+
+        $session['profile']['phone'] = $phone;
+        Cache::put($key, $session, self::TTL_SECONDS);
     }
 
     /** @return array<string, mixed> */

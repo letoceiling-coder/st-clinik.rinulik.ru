@@ -8,12 +8,12 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Координаты филиала по адресу через HTTP Геокодер Яндекса.
+ * Координаты филиала по адресу через API Геокодера Яндекса.
  * Без ключа или при ошибке геокодера ничего не меняет — сохранение филиала не должно падать из-за карты.
  */
 class AddressGeocoder
 {
-    private const ENDPOINT = 'https://geocode-maps.yandex.ru/1.x/';
+    private const ENDPOINT = 'https://geocode-maps.yandex.ru/v1/';
 
     /** Проставляет координаты, если их нет или изменились город либо адрес. */
     public function fillCoordinates(Clinic $clinic): void
@@ -48,7 +48,13 @@ class AddressGeocoder
         try {
             $response = Http::timeout(5)
                 ->withHeaders(['Referer' => rtrim((string) config('app.url'), '/').'/'])
-                ->get(self::ENDPOINT, ['apikey' => $apiKey, 'geocode' => $query, 'format' => 'json', 'results' => 1]);
+                ->get(self::ENDPOINT, [
+                    'apikey' => $apiKey,
+                    'geocode' => $query,
+                    'format' => 'json',
+                    'lang' => 'ru_RU',
+                    'results' => 1,
+                ]);
         } catch (Throwable) {
             return null;
         }

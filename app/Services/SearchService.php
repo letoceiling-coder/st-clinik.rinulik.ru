@@ -91,7 +91,7 @@ class SearchService
     /** @param  list<string>  $tokens */
     private function suggestWith(string $q, City $city, array $tokens, bool $fuzzy): array
     {
-        $cities = $this->matchTokens(City::query()->where('is_active', true), $tokens, 'search_text', $fuzzy)->limit(3)->get();
+        $cities = $this->matchTokens(City::query()->visibleInCatalog(), $tokens, 'search_text', $fuzzy)->limit(3)->get();
         $clinics = $this->matchTokens(Clinic::published()->with('city:id,name,slug')->where('city_id', $city->id), $tokens, 'search_text', $fuzzy)
             ->orderByDesc('rating')->limit(4)->get();
         $doctors = $this->matchTokens(Doctor::published()->with(['clinic:id,name,slug,city_id'])->whereHas('clinic', fn ($c) => $c->published()->where('city_id', $city->id)), $tokens, 'search_text', $fuzzy)

@@ -395,7 +395,16 @@ class IntegrationChecker
             return $this->httpFail('OpenRouter', $key);
         }
 
-        $models = collect($http->get("{$base}/models")->json('data', []))->pluck('id')->flip();
+        $chatModels = collect($http->get("{$base}/models")->json('data', []))->pluck('id')->flip();
+        // /models по умолчанию отдаёт только текстовые модели. Эмбеддинги перечислены отдельно.
+        $embeddingModels = null;
+        if (filled($v['embedding_model'] ?? null)) {
+            $embeddings = $http->get("{$base}/embeddings/models");
+            if (! $embeddings->successful()) {
+                return $this->httpFail('Каталог эмбеддингов OpenRouter', $embeddings);
+            }
+            $embeddingModels = collect($embeddings->json('data', []))->pluck('id')->flip();
+        }
         $details = [
             ['label' => 'Ключ', 'value' => (string) ($key->json('data.label') ?: 'без названия')],
             ['label' => 'Израсходовано', 'value' => '$'.number_format((float) $key->json('data.usage'), 2)],
@@ -407,7 +416,10 @@ class IntegrationChecker
             if (blank($v[$field] ?? null)) {
                 continue;
             }
-            $found = $models->isEmpty() || $models->has($v[$field]);
+            $catalog = $field === 'embedding_model' ? $embeddingModels : $chatModels;
+            $found = $field === 'embedding_model'
+                ? ($catalog?->has($v[$field]) ?? false)
+                : ($catalog->isEmpty() || $catalog->has($v[$field]));
             $allFound = $allFound && $found;
             $details[] = ['label' => $label, 'value' => $found ? (string) $v[$field] : "{$v[$field]} — нет в каталоге", 'ok' => $found];
         }
@@ -424,15 +436,21 @@ class IntegrationChecker
             return $missing;
         }
 
-        $response = $this->http()->withHeaders(['Referer' => $this->appUrl().'/'])->get('https://geocode-maps.yandex.ru/1.x/', [
+        $response = $this->http()->withHeaders(['Referer' => $this->appUrl().'/'])->get('https://geocode-maps.yandex.ru/v1/', [
             'apikey' => $v['api_key'],
             'geocode' => 'Краснодар',
             'format' => 'json',
+            'lang' => 'ru_RU',
             'results' => 1,
         ]);
 
         if ($response->status() === 403) {
-            return CheckResult::fail('Ключ не принят геокодером: неверный ключ, не подключён HTTP Геокодер или домен сайта не входит в ограничения ключа.');
+            $apiMessage = (string) $response->json('message');
+            if ($apiMessage === 'Invalid api key') {
+                return CheckResult::fail('Ключ ещё не принят API Геокодера. Яндекс включает новый ключ в течение 15 минут после сохранения. У ключа должны быть продукты «JavaScript API» и «API Геокодера», в HTTP Referer — домен сайта.');
+            }
+
+            return CheckResult::fail('Ключ не принят геокодером: неверный ключ, не подключён API Геокодера или домен сайта не входит в ограничения ключа.');
         }
         if (! $response->successful()) {
             return $this->httpFail('Яндекс Геокодер', $response);

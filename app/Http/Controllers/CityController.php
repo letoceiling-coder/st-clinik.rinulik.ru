@@ -35,6 +35,10 @@ class CityController extends Controller
 
     private function redirectWithCityCookies(string $target, City $city): RedirectResponse
     {
+        // Cookie на редиректе браузер иногда не успевает приложить к следующему запросу.
+        // Сессия уже есть у этого запроса, поэтому выбор читается и со старой cookie.
+        session(['selected_city' => $city->slug]);
+
         return redirect($target)
             ->withCookie(Cookie::make('city', $city->slug, 60 * 24 * 365, '/', null, null, false))
             ->withCookie(Cookie::make('city_confirmed', '1', 60 * 24 * 365, '/', null, null, false));

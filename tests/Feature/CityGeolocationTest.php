@@ -70,6 +70,26 @@ class CityGeolocationTest extends TestCase
         $cookies = collect($response->headers->getCookies())->keyBy(fn ($c) => $c->getName());
         $this->assertSame($city->slug, $cookies->get('city')?->getValue());
         $this->assertSame('1', $cookies->get('city_confirmed')?->getValue());
+        $response->assertSessionHas('selected_city', $city->slug);
+    }
+
+    public function test_city_switch_applies_when_browser_still_sends_previous_cookie(): void
+    {
+        $anapa = City::query()->where('slug', 'anapa')->firstOrFail();
+
+        $this->from('/')
+            ->withUnencryptedCookies(['city' => 'moskva', 'city_confirmed' => '1'])
+            ->post('/city/anapa')
+            ->assertRedirect('/')
+            ->assertSessionHas('selected_city', 'anapa');
+
+        $this->withUnencryptedCookies(['city' => 'moskva', 'city_confirmed' => '1'])
+            ->withSession(['selected_city' => 'anapa'])
+            ->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('city.slug', $anapa->slug)
+                ->where('city_prompt', null));
     }
 
     public function test_city_locate_api_returns_nearest_city(): void

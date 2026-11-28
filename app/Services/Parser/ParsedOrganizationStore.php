@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\OrganizationContact;
 use App\Models\ParsedOrganization;
 use App\Models\ParserTask;
+use App\Models\Region;
 use App\Support\Text;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -223,7 +224,7 @@ class ParsedOrganizationStore
      */
     private function columns(array $data): array
     {
-        $directCityId = $this->cityId($data['city_name']);
+        $directCityId = $this->cityId($data['city_name'], $data['region']);
         $cityId = $directCityId ?? $this->cityIdByRegion($data['region']);
         // Посёлок не из справочника: его название остаётся в адресе, иначе «ул. Горького, 103» потеряет «село Витязево».
         $address = $directCityId === null
@@ -372,13 +373,89 @@ class ParsedOrganizationStore
         return "{$settlement}, {$address}";
     }
 
-    private function cityId(?string $name): ?int
+    private function cityId(?string $name, ?string $region = null): ?int
     {
-        if ($name === null) {
+        $name = $name !== null ? trim($name) : '';
+        if ($name === '') {
             return null;
         }
 
-        return $this->cityIds()[Text::normalize($name)] ?? null;
+        $known = $this->cityIds()[Text::normalize($name)] ?? null;
+        if ($known !== null) {
+            return $known;
+        }
+
+        if (! $this->canCreateCity($name)) {
+            return null;
+        }
+
+        return $this->createCity($name, $region);
+    }
+
+    private function canCreateCity(string $name): bool
+    {
+        if (mb_strlen($name) > 40 || preg_match('/область|край|республика|округ|район/iu', $name) === 1) {
+            return false;
+        }
+
+        return ! $this->isSettlement($name);
+    }
+
+    private function isSettlement(string $name): bool
+    {
+        return preg_match(
+            '/^(пос[её]лок городского типа|рабочий пос[её]лок|дачный пос[её]лок|коттеджный пос[её]лок|сельский пос[её]лок|пос[её]лок подсобного хозяйства|пос[её]лок|село|деревня|станица|хутор|аул|слобода|пгт)\b/iu',
+            $name,
+        ) === 1;
+    }
+
+    private function createCity(string $name, ?string $region): int
+    {
+        $slug = Text::slug($name);
+        if ($slug === '') {
+            $slug = 'city-'.substr(sha1($name), 0, 8);
+        }
+
+        $base = $slug;
+        $suffix = 2;
+        while (City::query()->where('slug', $slug)->where('name', '!=', $name)->exists()) {
+            $slug = $base.'-'.$suffix;
+            $suffix++;
+        }
+
+        $regionName = $this->subjectRegion($region);
+        $regionId = null;
+        if ($regionName !== null) {
+            $regionId = Region::query()->firstOrCreate(
+                ['slug' => Text::slug($regionName)],
+                ['name' => $regionName, 'is_active' => true],
+            )->id;
+        }
+
+        $city = City::query()->firstOrCreate(
+            ['slug' => $slug],
+            [
+                'name' => $name,
+                'region' => $regionName,
+                'region_id' => $regionId,
+                'is_active' => true,
+                'sort' => 500,
+            ],
+        );
+
+        $this->cityIds[Text::normalize($city->name)] = $city->id;
+
+        return $city->id;
+    }
+
+    private function subjectRegion(?string $region): ?string
+    {
+        $region = $region !== null ? trim($region) : '';
+        if ($region === '' || preg_match('/область|край|республика|автономн/iu', $region) !== 1) {
+            return null;
+        }
+
+        return $region;
     }
 
     /** «муниципальный округ Анапа» → Анапа: сёла и станицы округа относятся к его городу. */

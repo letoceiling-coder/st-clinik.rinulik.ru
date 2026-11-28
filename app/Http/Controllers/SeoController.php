@@ -93,7 +93,7 @@ class SeoController extends Controller
         $urls = [[url('/'), now()->toDateString(), '1.0']];
         $specialties = Specialty::where('is_active', true)->get(['slug']);
 
-        foreach (City::where('is_active', true)->get(['slug']) as $city) {
+        foreach (City::query()->visibleInCatalog()->get(['slug']) as $city) {
             foreach (['clinics', 'doctors', 'directions', 'prices', 'reviews'] as $section) {
                 $urls[] = [route("city.$section", $city->slug), now()->toDateString(), '0.8'];
             }

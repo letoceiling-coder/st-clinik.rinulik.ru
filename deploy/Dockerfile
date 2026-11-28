@@ -38,6 +38,11 @@ RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.
     && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
 
+# Корень НУЦ Минцифры: securepay.tinkoff.ru и часть российских API отдают цепочку Russian Trusted Root CA,
+# которой нет в наборе Mozilla/Debian. Промежуточный сертификат присылает сервер, в доверенные кладём только корень.
+COPY deploy/certs/russian_trusted_root_ca.crt /usr/local/share/ca-certificates/russian_trusted_root_ca.crt
+RUN update-ca-certificates
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html

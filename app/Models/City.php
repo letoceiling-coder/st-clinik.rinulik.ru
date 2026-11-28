@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Traits\HasSearchText;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -53,5 +54,17 @@ class City extends Model
     public function clinics(): HasMany
     {
         return $this->hasMany(Clinic::class);
+    }
+
+    /** Город в публичном списке, когда в нём больше одной опубликованной клиники. */
+    public function scopeVisibleInCatalog(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->has(
+            'clinics',
+            '>',
+            1,
+            'and',
+            fn (Builder $clinics) => $clinics->where('status', 'published'),
+        );
     }
 }

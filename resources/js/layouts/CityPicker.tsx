@@ -17,7 +17,8 @@ export default function CityPicker() {
             return;
         }
         trackAnalyticsEvent(AnalyticsEvents.cityPick, { city_slug: citySlug, source: 'header' });
-        router.post(`/city/${citySlug}`, {}, { preserveScroll: false });
+        router.flushAll();
+        router.post(`/city/${citySlug}`, {}, { preserveScroll: false, preserveState: false });
     };
 
     return (

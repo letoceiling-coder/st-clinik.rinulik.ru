@@ -99,6 +99,12 @@ class MaxBotConversation
             return;
         }
 
+        if ($this->hasContactAttachment($body)) {
+            $this->replyToSharedContact((int) $maxUserId, $sender, $message, $this->phoneFromAttachments($body));
+
+            return;
+        }
+
         if ($this->assistantChat->isActive($maxUserId)) {
             $this->assistantChat->handleMessage((int) $maxUserId, $text, app('currentCity'));
 
@@ -109,31 +115,61 @@ class MaxBotConversation
             return;
         }
 
-        $phone = $this->phoneFromAttachments($body);
-        if ($phone === null) {
+    }
+
+    /**
+     * @param  array<string, mixed>  $sender
+     * @param  array<string, mixed>  $message
+     */
+    private function replyToSharedContact(int $maxUserId, array $sender, array $message, ?string $phone): void
+    {
+        if ($phone !== null) {
+            $profile = new SocialProfile(
+                provider: 'max',
+                providerUserId: (string) $maxUserId,
+                email: null,
+                phone: $phone,
+                name: isset($sender['name']) ? (string) $sender['name'] : null,
+                avatar: isset($sender['avatar_url']) ? (string) $sender['avatar_url'] : null,
+                raw: $message,
+                emailVerified: false,
+            );
+
+            $result = $this->social->resolveLogin($profile, null);
+            if (isset($result['user'])) {
+                if (blank($result['user']->phone)) {
+                    $result['user']->forceFill(['phone' => $phone])->save();
+                }
+                $this->subscriptions->activateMax($result['user'], (string) $maxUserId);
+                $this->maxUsers->touch((string) $maxUserId, $sender, $this->chatIdFromMessage($message));
+            }
+        }
+
+        $completeUrl = $this->login->cabinetUrlAfterContact($sender, $phone);
+        if ($completeUrl !== null) {
+            $text = $phone !== null
+                ? 'Номер сохранён. Откройте личный кабинет '.config('app.name').':'
+                : 'Откройте личный кабинет '.config('app.name').':';
+            $this->client->sendToUser($maxUserId, $text, [[
+                ['type' => 'link', 'text' => 'Личный кабинет', 'url' => $completeUrl],
+            ]]);
+
             return;
         }
 
-        $profile = new SocialProfile(
-            provider: 'max',
-            providerUserId: $maxUserId,
-            email: null,
-            phone: $phone,
-            name: isset($sender['name']) ? (string) $sender['name'] : null,
-            avatar: isset($sender['avatar_url']) ? (string) $sender['avatar_url'] : null,
-            raw: $message,
-            emailVerified: false,
-        );
+        if ($phone === null) {
+            $this->client->sendToUser(
+                $maxUserId,
+                'Не удалось прочитать номер. Нажмите «Поделиться контактом» ещё раз.',
+                $this->patientMenu->mainMenuRows(),
+            );
 
-        $result = $this->social->resolveLogin($profile, null);
-        if (isset($result['user'])) {
-            $this->subscriptions->activateMax($result['user'], $maxUserId);
-            $this->maxUsers->touch($maxUserId, $sender, $this->chatIdFromMessage($message));
+            return;
         }
 
         $this->client->sendToUser(
-            (int) $maxUserId,
-            "Спасибо! Номер {$phone} сохранён в вашем профиле на ".config('app.name').".\n\nОткройте мини-приложение, чтобы найти клинику или посмотреть записи.",
+            $maxUserId,
+            'Спасибо! Номер сохранён в вашем профиле на '.config('app.name').".\n\nОткройте мини-приложение, чтобы найти клинику или посмотреть записи.",
             $this->patientMenu->mainMenuRows(),
         );
     }
@@ -273,22 +309,49 @@ class MaxBotConversation
     }
 
     /** @param  array<string, mixed>  $body */
+    private function hasContactAttachment(array $body): bool
+    {
+        return $this->contactPayloads($body) !== [];
+    }
+
+    /** @param  array<string, mixed>  $body */
     private function phoneFromAttachments(array $body): ?string
     {
+        foreach ($this->contactPayloads($body) as $payload) {
+            $direct = $payload['phone_number'] ?? $payload['phone'] ?? null;
+            if (is_string($direct) && trim($direct) !== '') {
+                return $this->normalizePhone($direct);
+            }
+
+            $vcf = $payload['vcf_info'] ?? null;
+            if (is_string($vcf) && preg_match('/^TEL[^:]*:([+0-9][0-9 \-()]*)/mi', $vcf, $match) === 1) {
+                $phone = $this->normalizePhone($match[1]);
+                if ($phone !== '') {
+                    return $phone;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return list<array<string, mixed>>
+     */
+    private function contactPayloads(array $body): array
+    {
         $attachments = is_array($body['attachments'] ?? null) ? $body['attachments'] : [];
+        $payloads = [];
         foreach ($attachments as $attachment) {
             if (! is_array($attachment) || ($attachment['type'] ?? '') !== 'contact') {
                 continue;
             }
 
-            $payload = is_array($attachment['payload'] ?? null) ? $attachment['payload'] : [];
-            $phone = $payload['phone_number'] ?? $payload['phone'] ?? null;
-            if (is_string($phone) && trim($phone) !== '') {
-                return $this->normalizePhone($phone);
-            }
+            $payloads[] = is_array($attachment['payload'] ?? null) ? $attachment['payload'] : [];
         }
 
-        return null;
+        return $payloads;
     }
 
     /** @param  array<string, mixed>  $update */

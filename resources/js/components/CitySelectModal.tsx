@@ -23,8 +23,8 @@ export default function CitySelectModal({ open, onClose, cities, currentSlug, on
     }, [cities, q]);
 
     const choose = (slug: string) => {
-        onClose();
         onPick(slug);
+        onClose();
     };
 
     return (

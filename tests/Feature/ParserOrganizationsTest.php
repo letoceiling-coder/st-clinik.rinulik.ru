@@ -11,6 +11,7 @@ use App\Models\OrganizationContact;
 use App\Models\ParsedOrganization;
 use App\Models\ParserTask;
 use App\Models\User;
+use App\Repositories\Contracts\CatalogRepository;
 use App\Services\Parser\ParsedOrganizationStore;
 use App\Services\Parser\ParserTaskService;
 use Database\Seeders\FoundationSeeder;
@@ -197,6 +198,53 @@ class ParserOrganizationsTest extends TestCase
         $this->assertSame([$anapa->id, 'село Витязево, ул. Горького, 103'], [$village->city_id, $village->address]);
         $this->assertSame([$anapa->id, 'станица Гостагаевская, Советская ул., 73'], [$stanitsa->city_id, $stanitsa->address]);
         $this->assertSame([null, 'станица Раевская, Красная ул., 51'], [$foreign->city_id, $foreign->address]);
+    }
+
+    public function test_unknown_city_is_added_and_linked(): void
+    {
+        $record = $this->stored([
+            ...$this->parserItem('4601', 'Сызранская', '+78464000001'),
+            'city' => 'Сызрань',
+            'region' => 'Самарская область',
+            'address' => 'Сызрань, просп. 50 лет Октября, 68',
+        ]);
+
+        $city = City::query()->where('name', 'Сызрань')->first();
+        $this->assertNotNull($city);
+        $this->assertSame($city->id, $record->city_id);
+        $this->assertSame('Самарская область', $city->region);
+        $this->assertSame('просп. 50 лет Октября, 68', $record->address);
+        $this->assertFalse(app(CatalogRepository::class)->cities()->contains(fn (City $item) => $item->id === $city->id));
+    }
+
+    public function test_public_city_list_includes_only_cities_with_more_than_one_published_clinic(): void
+    {
+        $quiet = City::query()->create(['name' => 'Тихий', 'slug' => 'tihiy-test', 'is_active' => true, 'sort' => 10]);
+        $busy = City::query()->create(['name' => 'Живой', 'slug' => 'zhivoy-test', 'is_active' => true, 'sort' => 11]);
+        $org = Organization::create(['owner_id' => null, 'name' => 'Сеть']);
+        foreach ([1, 2] as $index) {
+            Clinic::create([
+                'organization_id' => $org->id,
+                'city_id' => $busy->id,
+                'name' => 'Клиника '.$index,
+                'slug' => 'busy-'.$index.'-'.uniqid(),
+                'address' => 'ул. 1',
+                'status' => 'published',
+            ]);
+        }
+        Clinic::create([
+            'organization_id' => $org->id,
+            'city_id' => $quiet->id,
+            'name' => 'Одна',
+            'slug' => 'quiet-'.uniqid(),
+            'address' => 'ул. 2',
+            'status' => 'published',
+        ]);
+
+        $slugs = app(CatalogRepository::class)->cities()->pluck('slug');
+
+        $this->assertTrue($slugs->contains('zhivoy-test'));
+        $this->assertFalse($slugs->contains('tihiy-test'));
     }
 
     public function test_counters_follow_list_filters_and_admin_can_assign_city(): void

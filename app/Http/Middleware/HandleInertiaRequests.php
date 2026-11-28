@@ -97,7 +97,7 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
-        if ($request->cookie('city_confirmed') === '1' || $request->hasCookie('city')) {
+        if ($request->cookie('city_confirmed') === '1' || $request->hasCookie('city') || $request->session()->get('selected_city')) {
             return null;
         }
 

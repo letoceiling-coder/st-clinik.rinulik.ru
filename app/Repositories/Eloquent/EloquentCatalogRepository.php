@@ -15,17 +15,19 @@ class EloquentCatalogRepository implements CatalogRepository
 {
     public function cities(): Collection
     {
-        return City::query()->where('is_active', true)->orderBy('sort')->get();
+        return City::query()->visibleInCatalog()->orderBy('sort')->orderBy('name')->get();
     }
 
     public function city(string $slug): ?City
     {
-        return $this->cities()->firstWhere('slug', $slug);
+        return City::query()->where('slug', $slug)->where('is_active', true)->first();
     }
 
     public function defaultCity(): City
     {
-        return $this->city('moskva') ?? $this->cities()->firstOrFail();
+        return $this->city('moskva')
+            ?? City::query()->where('is_active', true)->orderBy('sort')->first()
+            ?? City::query()->orderBy('id')->firstOrFail();
     }
 
     public function specialties(): Collection

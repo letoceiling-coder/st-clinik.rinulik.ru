@@ -8,6 +8,7 @@ use App\Models\Clinic;
 use App\Models\Organization;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Auth\MaxLoginService;
 use App\Support\NotificationEvents;
 use Carbon\Carbon;
 use Database\Seeders\FoundationSeeder;
@@ -210,6 +211,66 @@ class MaxBotWebhookTest extends TestCase
         ], ['X-Max-Bot-Api-Secret' => 'wh-secret'])->assertOk();
 
         $this->assertSame('cancelled', $appointment->fresh()->status);
+    }
+
+    public function test_shared_max_contact_replies_with_cabinet_link(): void
+    {
+        Config::set('services.max_bot.token', 'token');
+        Config::set('services.max_bot.webhook_secret', 'wh-secret');
+        Config::set('services.max_bot.login_enabled', true);
+
+        Http::fake([
+            'platform-api2.max.ru/*' => Http::response(['ok' => true], 200),
+            'platform-api.max.ru/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $login = app(MaxLoginService::class);
+        $session = $login->start();
+
+        $this->post('/webhooks/max', [
+            'update_type' => 'bot_started',
+            'payload' => 'login_'.$session['code'],
+            'user' => ['user_id' => 9100, 'name' => 'Max Patient'],
+        ], ['X-Max-Bot-Api-Secret' => 'wh-secret'])->assertOk();
+
+        $this->assertNotNull($login->consume($session['code']));
+
+        $this->post('/webhooks/max', [
+            'update_type' => 'message_created',
+            'message' => [
+                'sender' => ['user_id' => 9100, 'name' => 'Max Patient'],
+                'body' => [
+                    'text' => '',
+                    'attachments' => [[
+                        'type' => 'contact',
+                        'payload' => [
+                            'vcf_info' => "BEGIN:VCARD\r\nVERSION:3.0\r\nTEL;TYPE=cell:79990000000\r\nFN:Max Patient\r\nEND:VCARD\r\n",
+                        ],
+                    ]],
+                ],
+            ],
+        ], ['X-Max-Bot-Api-Secret' => 'wh-secret'])->assertOk();
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/messages')) {
+                return false;
+            }
+
+            $text = (string) ($request->data()['text'] ?? '');
+            $url = (string) ($request->data()['attachments'][0]['payload']['buttons'][0][0]['url'] ?? '');
+
+            return str_contains($text, 'Номер сохранён')
+                && str_contains($url, '/auth/max/complete/');
+        });
+
+        $this->assertDatabaseHas('social_accounts', [
+            'provider' => 'max',
+            'provider_user_id' => '9100',
+            'phone' => '+79990000000',
+        ]);
+        $this->assertDatabaseHas('users', [
+            'phone' => '+79990000000',
+        ]);
     }
 
     /** @return array{0: User, 1: Clinic} */

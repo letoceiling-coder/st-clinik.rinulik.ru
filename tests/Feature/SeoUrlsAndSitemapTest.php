@@ -68,6 +68,7 @@ class SeoUrlsAndSitemapTest extends TestCase
         $city = City::query()->firstOrFail();
         $org = Organization::create(['name' => 'Org']);
         Clinic::create(['organization_id' => $org->id, 'city_id' => $city->id, 'name' => 'Sitemap Clinic', 'slug' => 'sitemap-clinic', 'address' => 'x', 'status' => 'published']);
+        Clinic::create(['organization_id' => $org->id, 'city_id' => $city->id, 'name' => 'Sitemap Clinic 2', 'slug' => 'sitemap-clinic-2', 'address' => 'y', 'status' => 'published']);
 
         $index = $this->get('/sitemap.xml')->assertOk()->getContent();
         $this->assertStringContainsString('<sitemapindex', $index);

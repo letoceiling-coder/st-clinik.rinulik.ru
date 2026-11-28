@@ -377,10 +377,10 @@ MD,
             'category' => 'analytics',
             'title' => 'Яндекс Карты',
             'description' => 'Карта клиник в каталоге и на странице филиала, геокодирование адресов.',
-            'docs_url' => 'https://yandex.ru/dev/jsapi-v2-1/doc/ru/',
+            'docs_url' => 'https://yandex.ru/maps-api/docs/js-api/',
             'checkable' => true,
             'fields' => [
-                'api_key' => ['label' => 'Ключ «JavaScript API и HTTP Геокодер»', 'type' => 'password', 'secret' => true],
+                'api_key' => ['label' => 'Ключ «JavaScript API и API Геокодера»', 'type' => 'password', 'secret' => true],
             ],
             'config' => [
                 'api_key' => 'services.yandex.maps_api_key',
@@ -389,10 +389,10 @@ MD,
                 'Ограничение по HTTP Referer' => '{app_host}',
             ],
             'instructions' => <<<'MD'
-1. Откройте [Кабинет разработчика](https://developer.tech.yandex.ru/services) → **Подключить API** → **JavaScript API и HTTP Геокодер**.
-2. В настройках ключа добавьте ограничение по HTTP Referer — домен сайта из блока ниже.
-3. Вставьте ключ и сохраните — карта появится в каталоге и на страницах клиник.
-4. **Проверить подключение** выполняет тестовый геокод адреса «Краснодар».
+1. В [кабинете API Яндекс Карт](https://yandex.ru/maps/api/console/keys) к одному ключу привяжите **JavaScript API** и **API Геокодера**.
+2. В ограничении по HTTP Referer укажите домен сайта из блока ниже, без `https://`. Поле IP оставьте пустым: карта открывается в браузере посетителя.
+3. Вставьте этот ключ и сохраните. Секрет подписи не нужен.
+4. Новый ключ начинает работать в течение 15 минут. **Проверить подключение** запрашивает геокодер `/v1/` по адресу «Краснодар».
 MD,
         ],
 

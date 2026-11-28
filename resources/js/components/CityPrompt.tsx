@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import CitySelectModal from '@/components/CitySelectModal';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Overlay';
@@ -24,6 +24,7 @@ export default function CityPrompt() {
     const [listOpen, setListOpen] = useState(false);
     const [geoLoading, setGeoLoading] = useState(false);
     const [geoError, setGeoError] = useState<string | null>(null);
+    const picking = useRef(false);
 
     const prompt = city_prompt as CityPromptProps | null | undefined;
 
@@ -36,22 +37,39 @@ export default function CityPrompt() {
     const confirmCity = useCallback(
         (slug: string) => {
             trackAnalyticsEvent(AnalyticsEvents.cityPick, { city_slug: slug, source: 'prompt' });
-            router.post(`/city/${slug}/confirm`, {}, { preserveScroll: false });
+            router.flushAll();
+            router.post(`/city/${slug}/confirm`, {}, { preserveScroll: false, preserveState: false });
         },
         [],
     );
 
     const switchCity = useCallback(
         (slug: string) => {
+            picking.current = true;
+            setListOpen(false);
+            setOpen(false);
             if (slug === current.slug) {
                 confirmCity(slug);
                 return;
             }
             trackAnalyticsEvent(AnalyticsEvents.cityPick, { city_slug: slug, source: 'prompt_list' });
-            router.post(`/city/${slug}`, {}, { preserveScroll: false });
+            router.flushAll();
+            router.post(`/city/${slug}`, {}, { preserveScroll: false, preserveState: false });
         },
         [confirmCity, current.slug],
     );
+
+    const closePrompt = () => {
+        if (picking.current) {
+            return;
+        }
+        if (listOpen) {
+            setListOpen(false);
+            setOpen(false);
+            return;
+        }
+        confirmCity(current.slug);
+    };
 
     const detectByDevice = () => {
         if (!('geolocation' in navigator)) {
@@ -111,7 +129,7 @@ export default function CityPrompt() {
         <>
             <Modal
                 open={open}
-                onClose={() => confirmCity(current.slug)}
+                onClose={closePrompt}
                 title="Ваш город"
                 footer={
                     <div className="city-prompt__actions">
