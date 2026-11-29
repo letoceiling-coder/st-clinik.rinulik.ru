@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Clinic;
 use App\Models\DeletionRequest;
 use App\Services\Offers\OptOutService;
 use Illuminate\Console\Command;

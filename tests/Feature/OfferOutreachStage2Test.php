@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
-use App\Models\DeletionRequest;
 use App\Models\Offer;
 use App\Models\OfferTemplate;
 use App\Models\OfferTemplateVersion;
@@ -20,7 +19,6 @@ use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OptOutService;
 use App\Services\Parser\ParsedOrganizationImporter;
-use App\Services\Parser\ParsedOrganizationStore;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
