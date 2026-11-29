@@ -4,13 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\City;
+use App\Models\Offer;
 use App\Models\OfferTemplate;
 use App\Models\OrganizationContact;
-use App\Models\City;
 use App\Models\ParsedOrganization;
 use App\Models\User;
-use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\MessengerOfferSender;
+use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferService;
 use App\Services\Parser\ParsedOrganizationImporter;
 use Database\Seeders\FoundationSeeder;
@@ -107,7 +108,7 @@ class MessengerOfferSenderTest extends TestCase
     }
 
     /** @param array<string, string> $contacts */
-    private function offer(array $contacts = []): \App\Models\Offer
+    private function offer(array $contacts = []): Offer
     {
         $parsed = ParsedOrganization::factory()->create(['city_id' => (int) City::query()->where('name', 'Краснодар')->value('id')]);
         $clinic = app(ParsedOrganizationImporter::class)->import($parsed, null, false);

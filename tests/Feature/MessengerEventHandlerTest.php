@@ -3,16 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
-use App\Models\City;
 use App\Models\CampaignRecipient;
+use App\Models\City;
 use App\Models\OfferTemplate;
-use App\Models\ParsedOrganization;
-use App\Services\Parser\ParsedOrganizationImporter;
 use App\Models\OutreachMessage;
+use App\Models\ParsedOrganization;
 use App\Models\ParserEvent;
 use App\Models\StopListEntry;
 use App\Services\Offers\MessengerEventHandler;
 use App\Services\Offers\OfferService;
+use App\Services\Parser\ParsedOrganizationImporter;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
