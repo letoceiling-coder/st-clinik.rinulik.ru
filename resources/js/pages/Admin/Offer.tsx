@@ -69,6 +69,7 @@ interface Props {
     recipient_statuses: Record<string, string>;
     channels: Record<string, string>;
     dispatch: DispatchChannel[];
+    phone_check_summary?: { phone: string; telegram: boolean | string | null; max: boolean | string | null; note: string | null }[] | null;
     outreach_messages: {
         id: number;
         direction: string;
@@ -152,7 +153,13 @@ export default function AdminOffer(props: Props) {
 
             <ExtraPanel offerId={offer.id} extra={props.extra} disabled={!offer.available} />
 
-            <DispatchPanel offerId={offer.id} channels={props.dispatch} statuses={recipient_statuses} disabled={!offer.available} />
+            <DispatchPanel
+                offerId={offer.id}
+                channels={props.dispatch}
+                statuses={recipient_statuses}
+                disabled={!offer.available}
+                phoneCheckSummary={props.phone_check_summary}
+            />
 
             {props.outreach_messages.length > 0 ? (
                 <Panel title="Переписка">

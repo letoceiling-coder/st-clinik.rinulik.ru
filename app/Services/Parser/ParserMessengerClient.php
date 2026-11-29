@@ -86,6 +86,30 @@ class ParserMessengerClient
     }
 
     /** @return array<string, mixed> */
+    public function telegramResolve(string $to): array
+    {
+        return $this->request('GET', '/api/v1/telegram/resolve', null, ['to' => $to]);
+    }
+
+    /** @return array<string, mixed> */
+    public function telegramPhone(string $phone): array
+    {
+        return $this->request('GET', '/api/v1/telegram/phone', null, ['phone' => $phone]);
+    }
+
+    /** @return array<string, mixed> */
+    public function vkResolve(string $peer): array
+    {
+        return $this->request('GET', '/api/v1/vk/resolve', null, ['peer' => $peer]);
+    }
+
+    /** @return array<string, mixed> */
+    public function maxPhone(string $profileId, string $phone): array
+    {
+        return $this->request('GET', "/api/v1/max/profiles/{$profileId}/people/phone", null, ['phone' => $phone]);
+    }
+
+    /** @return array<string, mixed> */
     public function sendTelegram(string $to, string $text, string $clientRef): array
     {
         return $this->request('POST', '/api/v1/telegram/messages', [

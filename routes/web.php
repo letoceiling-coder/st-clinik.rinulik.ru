@@ -462,6 +462,10 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
             Route::get('/templates/{template}', [Admin\OfferTemplateController::class, 'edit'])->name('templates.edit');
             Route::put('/templates/{template}', [Admin\OfferTemplateController::class, 'update'])->name('templates.update');
 
+            Route::get('/test-send', [Admin\OfferTestSendController::class, 'index'])->name('test-send');
+            Route::post('/test-send/preview', [Admin\OfferTestSendController::class, 'preview'])->middleware('throttle:60,1')->name('test-send.preview');
+            Route::post('/test-send', [Admin\OfferTestSendController::class, 'send'])->middleware('throttle:10,1')->name('test-send.send');
+
             Route::get('/{offer}', [Admin\OfferController::class, 'show'])->whereNumber('offer')->name('show');
             Route::put('/{offer}/content', [Admin\OfferController::class, 'customize'])->whereNumber('offer')->name('customize');
             Route::post('/{offer}/revoke', [Admin\OfferController::class, 'revoke'])->whereNumber('offer')->name('revoke');
@@ -469,6 +473,8 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
             Route::post('/{offer}/demo', [Admin\OfferController::class, 'reissueDemo'])->whereNumber('offer')->name('demo.reissue');
             Route::post('/bulk', [Admin\OfferController::class, 'bulk'])->middleware('throttle:10,1')->name('bulk');
             Route::post('/{offer}/send', [Admin\OfferController::class, 'send'])->whereNumber('offer')->middleware('throttle:30,1')->name('send');
+            Route::post('/{offer}/check-contact', [Admin\OfferController::class, 'checkContact'])->whereNumber('offer')->middleware('throttle:20,1')->name('check-contact');
+            Route::post('/{offer}/check-phones', [Admin\OfferController::class, 'checkPhones'])->whereNumber('offer')->middleware('throttle:6,1')->name('check-phones');
             Route::put('/{offer}/extra', [Admin\OfferController::class, 'extra'])->whereNumber('offer')->name('extra');
             Route::post('/{offer}/improve', [Admin\OfferController::class, 'improve'])->whereNumber('offer')->middleware('throttle:20,1')->name('improve');
         });

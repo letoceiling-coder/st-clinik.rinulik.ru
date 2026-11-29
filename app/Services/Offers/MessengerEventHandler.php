@@ -62,14 +62,32 @@ class MessengerEventHandler
             return;
         }
 
+        $text = (string) ($message['text'] ?? '');
+        $chatId = $this->chatIdFromInbound($type, $channel, $data, $message);
+        $messageId = (string) ($message['id'] ?? '');
+
+        $testOutbound = $this->resolveTestOutbound($data);
+        if ($testOutbound !== null) {
+            OutreachMessage::query()->create([
+                'offer_id' => $testOutbound->offer_id,
+                'clinic_id' => $testOutbound->clinic_id,
+                'channel' => $channel,
+                'direction' => 'in',
+                'chat_id' => $chatId !== '' ? $chatId : $testOutbound->chat_id,
+                'message_id' => $messageId !== '' ? $messageId : null,
+                'text' => $text,
+                'status' => 'received',
+                'payload' => $data,
+                'is_test' => true,
+            ]);
+
+            return;
+        }
+
         $recipient = $this->resolveRecipient($type, $channel, $data);
         if ($recipient === null) {
             return;
         }
-
-        $text = (string) ($message['text'] ?? '');
-        $chatId = $this->chatIdFromInbound($type, $channel, $data, $message);
-        $messageId = (string) ($message['id'] ?? '');
 
         OutreachMessage::query()->create([
             'campaign_recipient_id' => $recipient->id,
@@ -116,7 +134,16 @@ class MessengerEventHandler
                 ->latest('id')
                 ->first();
         }
+        if ($outbound === null && $clientRef !== '' && preg_match('/^test:(\d+)$/', $clientRef, $m)) {
+            $outbound = OutreachMessage::query()->where('id', (int) $m[1])->where('direction', 'out')->where('is_test', true)->first();
+        }
         if ($outbound === null) {
+            return;
+        }
+
+        if ($outbound->is_test) {
+            $outbound->update(['read_at' => now(), 'status' => 'read']);
+
             return;
         }
 
@@ -170,6 +197,29 @@ class MessengerEventHandler
                 Log::warning('parser.messenger.alert_failed', ['user' => $admin->id, 'error' => $e->getMessage()]);
             }
         });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function resolveTestOutbound(array $data): ?OutreachMessage
+    {
+        $clientRef = (string) (($data['inReplyTo'] ?? [])['clientRef'] ?? '');
+        if ($clientRef !== '' && preg_match('/^test:(\d+)$/', $clientRef, $m)) {
+            return OutreachMessage::query()
+                ->where('id', (int) $m[1])
+                ->where('direction', 'out')
+                ->where('is_test', true)
+                ->first();
+        }
+
+        $sentId = (string) (($data['inReplyTo'] ?? [])['sentId'] ?? '');
+        if ($sentId !== '') {
+            $msg = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->where('is_test', true)->first();
+            if ($msg !== null) {
+                return $msg;
+            }
+        }
+
+        return null;
     }
 
     /** @param  array<string, mixed>  $data */

@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
 use App\Models\Offer;
+use App\Models\OrganizationContact;
 use App\Models\StopListEntry;
 use App\Models\User;
 use App\Rules\RussianPhone;
@@ -31,12 +32,14 @@ class OfferDispatchService
         private readonly OfferSettings $settings,
         private readonly SmsSender $sms,
         private readonly MessengerOfferSender $messenger,
+        private readonly ContactValidator $contacts,
+        private readonly OutreachRateGuard $rateGuard,
     ) {}
 
     /**
      * Каналы для этого КП: доступность, контакт и причина, если канал недоступен.
      *
-     * @return list<array{key: string, label: string, mode: string, available: bool, reason: string|null, contact: string|null, link: string|null, last: array{status: string, at: string|null}|null}>
+     * @return list<array{key: string, label: string, mode: string, available: bool, reason: string|null, contact: string|null, link: string|null, last: array{status: string, at: string|null}|null, check: array{status: string, note: string|null}|null, rate: array{wait: int, used_today: int, daily: int}|null}>
      */
     public function channels(Offer $offer): array
     {
@@ -68,6 +71,8 @@ class OfferDispatchService
                 'contact' => $contact,
                 'link' => $mode === 'manual' && $reason === null ? $this->manualLink($offer, $channel, $contact) : null,
                 'last' => $recipient ? ['status' => $recipient->status, 'at' => $recipient->sent_at?->format('d.m.Y H:i')] : null,
+                'check' => $contact ? $this->resolveCheck($offer->clinic, $channel, $contact) : null,
+                'rate' => $messenger ? $this->rateGuard->status()['send'][$channel] ?? null : null,
             ];
         })->values()->all();
     }
@@ -94,6 +99,18 @@ class OfferDispatchService
         }
         if (StopListEntry::blocks($channel, $contact)) {
             throw new RuntimeException('Контакт в стоп-листе.');
+        }
+        // Ручные каналы (в т.ч. «clinic:ID») не проверяем; email — без DNS, мессенджеры — через парсер.
+        if ($info['mode'] === 'messenger' || $channel === 'email') {
+            // Телефоны в мессенджерах проверяет отдельная кнопка «Проверить номера» (с лимитом), здесь — только ники и ссылки.
+            $isPhone = preg_match('/^\+?\d{10,15}$/', (string) preg_replace('/[\s()-]+/', '', $contact)) === 1;
+            $check = $this->contacts->checkValue($channel, $contact, remote: $info['mode'] === 'messenger' && ! $isPhone);
+            if (in_array($check['status'], ['service', 'bot', 'invalid', 'not_found'], true)) {
+                throw new RuntimeException($check['note'] ?? 'Контакт недоступен для отправки.');
+            }
+            if (filled($check['normalized'])) {
+                $contact = $check['normalized'];
+            }
         }
         $days = $this->settings->rules()['min_days_between'];
         $recent = CampaignRecipient::query()->where('channel', $channel)->where('contact', $contact)
@@ -135,6 +152,18 @@ class OfferDispatchService
 
     private function messengerContact(Clinic $clinic, string $channel): ?string
     {
+        $preferred = OrganizationContact::query()
+            ->where('clinic_id', $clinic->id)
+            ->where('type', $channel)
+            ->where('check_status', 'ok')
+            ->where('do_not_contact', false)
+            ->orderByDesc('is_verified')
+            ->orderBy('id')
+            ->value('value');
+        if (filled($preferred)) {
+            return StopListEntry::normalize($channel, (string) $preferred);
+        }
+
         return match ($channel) {
             'telegram' => $this->campaigns->contactFor($clinic, 'telegram') ?? $this->clinicMobile($clinic),
             'max' => $this->messenger->contactForMax($clinic),
@@ -187,6 +216,24 @@ class OfferDispatchService
             'phone' => $digits !== '' ? 'tel:+'.$digits : null,
             default => null,
         };
+    }
+
+    /** @return array{status: string, note: string|null} */
+    private function resolveCheck(Clinic $clinic, string $channel, string $contactValue): array
+    {
+        $types = CampaignService::CONTACT_TYPES[$channel] ?? [];
+        $row = OrganizationContact::query()
+            ->where('clinic_id', $clinic->id)
+            ->whereIn('type', $types)
+            ->where('value', $contactValue)
+            ->first();
+        if ($row !== null && filled($row->check_status)) {
+            return ['status' => (string) $row->check_status, 'note' => $row->check_note];
+        }
+
+        $syntax = $this->contacts->syntax($channel, $contactValue);
+
+        return ['status' => $syntax['status'], 'note' => $syntax['note']];
     }
 
     private function directCampaign(Offer $offer, User $by): Campaign

@@ -1,0 +1,92 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\Offers\ContactValidator;
+use App\Services\Offers\DnsChecker;
+use App\Services\Offers\MessengerOfferSender;
+use Database\Seeders\FoundationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class ContactValidatorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(FoundationSeeder::class);
+        $this->app->instance(DnsChecker::class, new class extends DnsChecker
+        {
+            public function hasMail(string $domain): bool
+            {
+                return $domain !== 'nomx.local';
+            }
+        });
+    }
+
+    public function test_telegram_mapsyandex_is_service(): void
+    {
+        $result = app(ContactValidator::class)->syntax('telegram', 'https://t.me/mapsyandex');
+        $this->assertSame('service', $result['status']);
+    }
+
+    public function test_vk_yandex_maps_is_service(): void
+    {
+        $result = app(ContactValidator::class)->syntax('vk', 'https://vk.com/yandex.maps');
+        $this->assertSame('service', $result['status']);
+    }
+
+    public function test_telegram_bot_suffix(): void
+    {
+        $result = app(ContactValidator::class)->syntax('telegram', '@clinicbot');
+        $this->assertSame('bot', $result['status']);
+    }
+
+    public function test_telegram_invite_link_invalid(): void
+    {
+        $result = app(ContactValidator::class)->syntax('telegram', 'https://t.me/+AbCdEf');
+        $this->assertSame('invalid', $result['status']);
+    }
+
+    public function test_email_denylist_and_mx(): void
+    {
+        $service = app(ContactValidator::class)->syntax('email', 'noreply@2gis.ru');
+        $this->assertSame('service', $service['status']);
+        $this->assertSame('unchecked', app(ContactValidator::class)->syntax('email', 'boss@clinic.test')['status']);
+        $noMx = app(ContactValidator::class)->checkValue('email', 'info@nomx.local');
+        $this->assertSame('not_found', $noMx['status']);
+        $ok = app(ContactValidator::class)->checkValue('email', 'boss@clinic.test');
+        $this->assertSame('ok', $ok['status']);
+    }
+
+    public function test_max_landline_invalid(): void
+    {
+        $result = app(ContactValidator::class)->syntax('max', '+74951234567');
+        $this->assertSame('invalid', $result['status']);
+    }
+
+    public function test_remote_telegram_resolve_user(): void
+    {
+        config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'key']);
+        Http::fake([
+            'https://parser.test/api/v1/telegram/resolve*' => Http::response(['peer' => ['type' => 'user']]),
+        ]);
+        $result = app(ContactValidator::class)->checkValue('telegram', '@realclinic', remote: true);
+        $this->assertSame('ok', $result['status']);
+    }
+
+    public function test_remote_max_phone_exists(): void
+    {
+        config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'key']);
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['max' => [['id' => 'mp1', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/max/profiles/mp1/people/phone*' => Http::response(['exists' => true]),
+        ]);
+        app()->forgetInstance(MessengerOfferSender::class);
+        $result = app(ContactValidator::class)->checkValue('max', '+79001234567', remote: true);
+        $this->assertSame('ok', $result['status']);
+    }
+}

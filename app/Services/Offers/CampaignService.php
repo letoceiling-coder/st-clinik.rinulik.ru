@@ -283,11 +283,27 @@ class CampaignService
     public function contactFor(Clinic $clinic, string $channel): ?string
     {
         $contacts = OrganizationContact::query()->where('clinic_id', $clinic->id)->where('do_not_contact', false)
-            ->whereIn('type', self::CONTACT_TYPES[$channel] ?? [])->orderByDesc('is_verified')->orderBy('id')->get();
+            ->whereIn('type', self::CONTACT_TYPES[$channel] ?? [])
+            ->orderByRaw("CASE WHEN check_status = 'ok' THEN 0 ELSE 1 END")
+            ->orderByDesc('is_verified')
+            ->orderBy('id')
+            ->get();
 
         foreach (self::CONTACT_TYPES[$channel] ?? [] as $type) {
             foreach ($contacts->where('type', $type) as $contact) {
+                if (in_array((string) $contact->check_status, ['service', 'bot', 'invalid', 'not_found'], true)) {
+                    continue;
+                }
                 $value = StopListEntry::normalize($channel, (string) $contact->value);
+                if (in_array($channel, ['telegram', 'vk', 'max'], true)) {
+                    $syntax = app(ContactValidator::class)->syntax($channel, $value);
+                    if (in_array($syntax['status'], ['service', 'bot', 'invalid'], true)) {
+                        continue;
+                    }
+                    if (filled($syntax['normalized'])) {
+                        $value = $syntax['normalized'];
+                    }
+                }
                 $valid = match ($channel) {
                     'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
                     'sms', 'whatsapp' => preg_match('/^\+79\d{9}$/', $value) === 1 || ($type === 'whatsapp' && strlen($value) >= 11),

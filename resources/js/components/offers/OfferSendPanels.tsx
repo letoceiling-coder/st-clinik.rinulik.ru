@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { Panel } from '@/components/Dash';
+import { Panel, Table } from '@/components/Dash';
 import Icon from '@/components/Icon';
 import { AnchorButton, Button } from '@/components/ui/Button';
 import { PhoneField, TextArea, TextField } from '@/components/ui/Fields';
@@ -16,7 +16,44 @@ export interface DispatchChannel {
     contact: string | null;
     link: string | null;
     last: { status: string; at: string | null } | null;
+    check: { status: string; note: string | null } | null;
+    rate: { wait: number; used_today: number; daily: number } | null;
 }
+
+type PhoneCheckRow = {
+    phone: string;
+    telegram: boolean | string | null;
+    max: boolean | string | null;
+    note: string | null;
+};
+
+function presenceLabel(value: boolean | string | null): string {
+    if (value === true) return 'да';
+    if (value === false) return 'нет';
+    if (value === 'error') return 'ошибка';
+    if (value === null) return '—';
+    return String(value);
+}
+
+const CHECK_LABELS: Record<string, string> = {
+    ok: 'проверен',
+    unchecked: 'не проверен',
+    not_found: 'не найден',
+    service: 'служебный',
+    bot: 'бот',
+    invalid: 'неверный формат',
+};
+
+const CHECK_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | undefined> = {
+    ok: 'success',
+    unchecked: 'warning',
+    not_found: 'danger',
+    service: 'danger',
+    bot: 'danger',
+    invalid: 'danger',
+};
+
+const VERIFY_CHANNELS = ['telegram', 'max', 'vk', 'email'];
 
 function xsrfToken(): string {
     const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
@@ -116,7 +153,19 @@ export function ExtraPanel({ offerId, extra, disabled }: { offerId: number; extr
 }
 
 /** Отправка КП одному получателю: показываются только каналы с подключённой интеграцией. */
-export function DispatchPanel({ offerId, channels, statuses, disabled }: { offerId: number; channels: DispatchChannel[]; statuses: Record<string, string>; disabled: boolean }) {
+export function DispatchPanel({
+    offerId,
+    channels,
+    statuses,
+    disabled,
+    phoneCheckSummary,
+}: {
+    offerId: number;
+    channels: DispatchChannel[];
+    statuses: Record<string, string>;
+    disabled: boolean;
+    phoneCheckSummary?: PhoneCheckRow[] | null;
+}) {
     const [contacts, setContacts] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState<string | null>(null);
 
@@ -137,14 +186,53 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
         );
     };
 
+    const verify = (channel: DispatchChannel) => {
+        setBusy(`check-${channel.key}`);
+        router.post(
+            `/admin/offers/${offerId}/check-contact`,
+            { channel: channel.key, contact: contacts[channel.key] ?? '' },
+            { preserveScroll: true, onFinish: () => setBusy(null) },
+        );
+    };
+
+    const checkPhones = () => {
+        setBusy('check-phones');
+        router.post(`/admin/offers/${offerId}/check-phones`, {}, { preserveScroll: true, onFinish: () => setBusy(null) });
+    };
+
+    const introMessenger =
+        'Email, SMS и мессенджеры (Telegram, MAX, VK) отправляются системой. WhatsApp и звонок — вручную: откроется готовый текст, после отправки отметьте её здесь.';
+    const introManual = 'Email и SMS отправляются автоматически. Для мессенджеров и звонка откроется готовый текст — после отправки отметьте её здесь.';
+    const hasMessenger = channels.some((c) => c.mode === 'messenger');
+
     return (
         <Panel title="Отправка КП">
             {disabled ? <Alert tone="warning">КП отозвано или истекло — отправка недоступна.</Alert> : null}
-            <p className="text-sm text-muted">Email и SMS отправляются автоматически. Для мессенджеров и звонка откроется готовый текст — после отправки отметьте её здесь.</p>
+            <p className="text-sm text-muted">{hasMessenger ? introMessenger : introManual}</p>
+            {hasMessenger && !disabled ? (
+                <div className="row row--wrap offer-dispatch__phone-check">
+                    <Button size="sm" variant="outline" loading={busy === 'check-phones'} onClick={checkPhones}>
+                        Проверить номера в MAX и Telegram
+                    </Button>
+                </div>
+            ) : null}
+            {phoneCheckSummary && phoneCheckSummary.length > 0 ? (
+                <Table
+                    columns={['Номер', 'Telegram', 'MAX', 'Примечание']}
+                    rows={phoneCheckSummary.map((r) => [
+                        r.phone,
+                        presenceLabel(r.telegram),
+                        presenceLabel(r.max),
+                        r.note ?? '—',
+                    ])}
+                />
+            ) : null}
             <div className="offer-dispatch">
                 {channels.map((c) => {
                     const needsContact = c.reason === 'Нет подходящего контакта в карточке.' || c.reason === 'Нет контакта для отправки';
                     const blocked = !c.available && !needsContact;
+                    const contactValue = contacts[c.key] ?? c.contact ?? '';
+                    const canVerify = VERIFY_CHANNELS.includes(c.key) && contactValue.trim() !== '' && !disabled;
 
                     return (
                         <div key={c.key} className={`offer-dispatch__item card${blocked ? ' is-off' : ''}`}>
@@ -154,7 +242,12 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
                                     {c.mode === 'auto' ? 'авто' : c.mode === 'messenger' ? 'мессенджер' : 'вручную'}
                                 </Badge>
                             </div>
-                            {c.contact ? <span className="text-sm">{c.contact}</span> : null}
+                            {c.contact ? <span className="offer-dispatch__contact text-sm text-muted">{c.contact}</span> : null}
+                            {c.check ? (
+                                <Badge tone={CHECK_TONE[c.check.status]} title={c.check.note ?? undefined}>
+                                    {CHECK_LABELS[c.check.status] ?? c.check.status}
+                                </Badge>
+                            ) : null}
                             {c.reason ? <span className="text-xs text-muted">{c.reason}</span> : null}
                             {needsContact && !disabled ? (
                                 c.key === 'email' ? (
@@ -182,19 +275,33 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
                                 )
                             ) : null}
                             {c.mode === 'messenger' ? <p className="text-xs text-muted">Ответы придут сюда автоматически.</p> : null}
+                            {c.rate && c.mode === 'messenger' ? (
+                                <p className="text-xs text-muted offer-dispatch__rate">
+                                    Сегодня {c.rate.used_today} из {c.rate.daily}
+                                    {c.rate.wait > 0 ? ` · следующая через ${c.rate.wait} с` : ''}
+                                </p>
+                            ) : null}
+                            {c.mode === 'manual' && (c.key === 'whatsapp' || c.key === 'phone') ? (
+                                <p className="text-xs text-muted">Откроется готовый текст — отправьте сами и отметьте здесь.</p>
+                            ) : null}
                             {c.last ? (
                                 <span className="text-xs text-muted">
                                     Последняя: {statuses[c.last.status] ?? c.last.status}
                                     {c.last.at ? `, ${c.last.at}` : ''}
                                 </span>
                             ) : null}
-                            <div className="row row--wrap">
+                            <div className="offer-dispatch__actions row row--wrap">
                                 {c.link && !disabled ? (
                                     <AnchorButton href={c.link} target="_blank" rel="noopener" size="sm" variant="outline" icon="external">
                                         {c.key === 'phone' ? 'Позвонить' : 'Открыть'}
                                     </AnchorButton>
                                 ) : null}
-                                <Button size="sm" disabled={disabled || blocked || (needsContact && !(contacts[c.key] ?? '').trim())} loading={busy === c.key} onClick={() => send(c)}>
+                                {canVerify ? (
+                                    <Button size="sm" variant="outline" loading={busy === `check-${c.key}`} onClick={() => verify(c)}>
+                                        Проверить
+                                    </Button>
+                                ) : null}
+                                <Button size="sm" className="offer-dispatch__send" disabled={disabled || blocked || (needsContact && !(contacts[c.key] ?? '').trim())} loading={busy === c.key} onClick={() => send(c)}>
                                     {c.mode === 'auto' ? 'Отправить' : c.mode === 'messenger' ? `Отправить через ${c.label}` : 'Отметить отправку'}
                                 </Button>
                             </div>

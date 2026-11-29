@@ -13,10 +13,12 @@ use App\Models\User;
 use App\Services\Offers\MessengerOfferSender;
 use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferService;
+use App\Services\Offers\OutreachRateGuard;
 use App\Services\Parser\ParsedOrganizationImporter;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\TestCase;
@@ -68,6 +70,41 @@ class MessengerOfferSenderTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('повторите через 30 с');
         app(MessengerOfferSender::class)->send($recipient, null);
+    }
+
+    public function test_second_max_send_within_interval_throws_without_http(): void
+    {
+        config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'pai_test']);
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['max' => [['id' => 'p1', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/max/profiles/p1/messages' => Http::response(['sentId' => 's1', 'chatId' => '1', 'messageIds' => ['1']], 201),
+        ]);
+        Cache::flush();
+        $sender = app(MessengerOfferSender::class);
+        $recipient = $this->queuedRecipient('max', '+79001112233');
+        $sender->send($recipient, null);
+        Http::fake();
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('следующая отправка через');
+        $sender->sendRaw('max', '+79001112233', 't', 'test:2', null);
+    }
+
+    public function test_send_interval_429_sets_block(): void
+    {
+        config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'pai_test']);
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['max' => [['id' => 'p1', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/max/profiles/p1/messages' => Http::response(['error' => 'wait', 'code' => 'SEND_INTERVAL', 'retryAfter' => 25], 429),
+        ]);
+        Cache::flush();
+        $sender = app(MessengerOfferSender::class);
+        try {
+            $sender->sendRaw('max', '+79002223344', 't', 'test:3', null);
+        } catch (RuntimeException) {
+            // expected
+        }
+        $guard = app(OutreachRateGuard::class);
+        $this->assertGreaterThan(0, $guard->wait('send', 'max'));
     }
 
     public function test_dispatch_channels_messenger_when_parser_configured(): void

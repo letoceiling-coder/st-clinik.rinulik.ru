@@ -2,8 +2,10 @@
 
 namespace App\Services\Offers;
 
+use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
+use App\Models\Offer;
 use App\Models\OutreachMessage;
 use App\Models\User;
 use App\Rules\RussianPhone;
@@ -20,11 +22,125 @@ class MessengerOfferSender
     public function __construct(
         private readonly ParserMessengerClient $client,
         private readonly CampaignService $campaigns,
+        private readonly OutreachRateGuard $rateGuard,
     ) {}
 
     public function available(string $channel): bool
     {
         return $this->channelMeta($channel) !== null;
+    }
+
+    public function profileId(string $channel): ?string
+    {
+        $meta = $this->channelMeta($channel);
+
+        return $meta['profileId'] ?? null;
+    }
+
+    public function composeText(Offer $offer, ?string $override = null): string
+    {
+        if ($override !== null && trim($override) !== '') {
+            return trim($override);
+        }
+
+        $text = (string) ($offer->snapshot['messenger'] ?? '');
+        $short = $offer->shortUrl();
+        if ($short !== '' && ! str_contains($text, $short)) {
+            $text .= "\n\n".$short;
+        }
+        $text .= "\n\nЕсли не хотите получать такие сообщения, ответьте «СТОП».";
+
+        return $text;
+    }
+
+    public function send(CampaignRecipient $recipient, ?User $by): void
+    {
+        $recipient->loadMissing('offer.clinic');
+        $offer = $recipient->offer;
+        if ($offer === null) {
+            throw new RuntimeException('КП не найдено.');
+        }
+
+        $text = $this->composeText($offer);
+        $message = $this->sendRaw(
+            $recipient->channel,
+            (string) $recipient->contact,
+            $text,
+            'cr:'.$recipient->id,
+            $by,
+            [
+                'campaign_recipient_id' => $recipient->id,
+                'offer_id' => $offer->id,
+                'clinic_id' => $offer->clinic_id,
+            ],
+        );
+
+        $recipient->forceFill(['provider_id' => $message->sent_id ?? $recipient->provider_id])->save();
+    }
+
+    /**
+     * @param  array{campaign_recipient_id?: int, offer_id?: int, clinic_id?: int, outreach_message_id?: int, account_id?: string|null}  $context
+     */
+    public function sendRaw(string $channel, string $to, string $text, string $clientRef, ?User $by, array $context = []): OutreachMessage
+    {
+        $meta = $this->channelMeta($channel) ?? throw new RuntimeException('Канал мессенджера недоступен.');
+
+        $wait = $this->rateGuard->wait('send', $channel);
+        if ($wait > 0) {
+            throw new RuntimeException($this->limitMessage($channel, $wait));
+        }
+
+        try {
+            $response = match ($channel) {
+                'telegram' => $this->client->sendTelegram($to, $text, $clientRef),
+                'max' => $this->client->sendMax((string) $meta['profileId'], $to, $text, $clientRef),
+                'vk' => $this->client->sendVkProfile((string) $meta['profileId'], $to, $text, $clientRef),
+                default => throw new RuntimeException('Неизвестный канал.'),
+            };
+        } catch (ParserMessengerException $e) {
+            if ($e->retryAfter !== null && $e->retryAfter > 0) {
+                $this->rateGuard->blockFor('send', $channel, $e->retryAfter);
+            }
+            throw new RuntimeException($e->getMessage(), 0, $e);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Парсер недоступен, попробуйте позже.', 0, $e);
+        }
+
+        $this->rateGuard->hit('send', $channel);
+
+        $chatId = (string) ($response['chat']['id'] ?? $response['peerId'] ?? $response['chatId'] ?? '');
+        $messageId = (string) ($response['messageIds'][0] ?? $response['messageId'] ?? '');
+        $sentId = (string) ($response['sentId'] ?? '');
+        $trackUntil = isset($response['trackRepliesUntil']) ? now()->parse((string) $response['trackRepliesUntil']) : now()->addHours(168);
+
+        $attributes = [
+            'campaign_recipient_id' => $context['campaign_recipient_id'] ?? null,
+            'offer_id' => $context['offer_id'] ?? null,
+            'clinic_id' => $context['clinic_id'] ?? null,
+            'channel' => $channel,
+            'account_id' => $context['account_id'] ?? $meta['profileId'],
+            'direction' => 'out',
+            'sent_id' => $sentId !== '' ? $sentId : null,
+            'chat_id' => $chatId !== '' ? $chatId : null,
+            'message_id' => $messageId !== '' ? $messageId : null,
+            'recipient' => $to,
+            'text' => $text,
+            'status' => 'sent',
+            'error' => null,
+            'track_until' => $trackUntil,
+            'sent_by' => $by?->id,
+            'payload' => $response,
+            'is_test' => str_starts_with($clientRef, 'test:'),
+        ];
+
+        if (isset($context['outreach_message_id'])) {
+            $message = OutreachMessage::query()->findOrFail($context['outreach_message_id']);
+            $message->update($attributes);
+
+            return $message->refresh();
+        }
+
+        return OutreachMessage::query()->create($attributes);
     }
 
     /** @return array{profileId: string|null}|null */
@@ -34,7 +150,6 @@ class MessengerOfferSender
             return null;
         }
 
-        // Недоступность тоже кэшируется (available=false), иначе каждая карточка КП ждёт парсер заново.
         $cached = Cache::remember("parser:messenger:available:{$channel}", 60, function () use ($channel): array {
             try {
                 $connections = $this->client->connections();
@@ -57,63 +172,6 @@ class MessengerOfferSender
         });
 
         return $cached['available'] ? ['profileId' => $cached['profileId']] : null;
-    }
-
-    public function send(CampaignRecipient $recipient, ?User $by): void
-    {
-        $recipient->loadMissing('offer.clinic');
-        $offer = $recipient->offer;
-        if ($offer === null) {
-            throw new RuntimeException('КП не найдено.');
-        }
-        $meta = $this->channelMeta($recipient->channel) ?? throw new RuntimeException('Канал мессенджера недоступен.');
-
-        $text = (string) ($offer->snapshot['messenger'] ?? '');
-        $short = $offer->shortUrl();
-        if ($short !== '' && ! str_contains($text, $short)) {
-            $text .= "\n\n".$short;
-        }
-        $text .= "\n\nЕсли не хотите получать такие сообщения, ответьте «СТОП».";
-        $clientRef = 'cr:'.$recipient->id;
-        $to = $recipient->contact;
-
-        try {
-            $response = match ($recipient->channel) {
-                'telegram' => $this->client->sendTelegram($to, $text, $clientRef),
-                'max' => $this->client->sendMax((string) $meta['profileId'], $to, $text, $clientRef),
-                'vk' => $this->client->sendVkProfile((string) $meta['profileId'], $to, $text, $clientRef),
-                default => throw new RuntimeException('Неизвестный канал.'),
-            };
-        } catch (ParserMessengerException $e) {
-            throw new RuntimeException($e->getMessage(), 0, $e);
-        } catch (ConnectionException $e) {
-            throw new RuntimeException('Парсер недоступен, попробуйте позже.', 0, $e);
-        }
-
-        $chatId = (string) ($response['chat']['id'] ?? $response['peerId'] ?? $response['chatId'] ?? '');
-        $messageId = (string) ($response['messageIds'][0] ?? $response['messageId'] ?? '');
-        $sentId = (string) ($response['sentId'] ?? '');
-        $trackUntil = isset($response['trackRepliesUntil']) ? now()->parse((string) $response['trackRepliesUntil']) : now()->addHours(168);
-
-        OutreachMessage::query()->create([
-            'campaign_recipient_id' => $recipient->id,
-            'offer_id' => $offer->id,
-            'clinic_id' => $offer->clinic_id,
-            'channel' => $recipient->channel,
-            'account_id' => $meta['profileId'],
-            'direction' => 'out',
-            'sent_id' => $sentId !== '' ? $sentId : null,
-            'chat_id' => $chatId !== '' ? $chatId : null,
-            'message_id' => $messageId !== '' ? $messageId : null,
-            'recipient' => $to,
-            'text' => $text,
-            'status' => 'sent',
-            'track_until' => $trackUntil,
-            'sent_by' => $by?->id,
-            'payload' => $response,
-        ]);
-
-        $recipient->forceFill(['provider_id' => $sentId !== '' ? $sentId : $recipient->provider_id])->save();
     }
 
     /** @param  array<string, mixed>  $connections */
@@ -176,5 +234,18 @@ class MessengerOfferSender
         }
 
         return null;
+    }
+
+    private function limitMessage(string $channel, int $wait): string
+    {
+        $config = config("outreach.rate_limits.send.{$channel}");
+        $daily = is_array($config) ? (int) ($config['daily'] ?? 0) : 0;
+        $used = $this->rateGuard->usedToday('send', $channel);
+        $label = Campaign::CHANNELS[$channel] ?? $channel;
+        if ($daily > 0 && $used >= $daily) {
+            return "Дневной лимит {$label} исчерпан, продолжим завтра.";
+        }
+
+        return "Лимит {$label}: следующая отправка через {$wait} с";
     }
 }

@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { PageHead, Panel } from '@/components/Dash';
-import { Button } from '@/components/ui/Button';
+import { PageHead, Panel, Table } from '@/components/Dash';
+import { Button, LinkButton } from '@/components/ui/Button';
 import { Alert, Badge } from '@/components/ui/Misc';
 
 type AccountRow = {
@@ -29,6 +29,7 @@ export default function Messengers({
     webhook,
     webhook_secret_saved,
     webhook_url,
+    rate_status,
 }: {
     configured: boolean;
     error: string | null;
@@ -38,6 +39,7 @@ export default function Messengers({
     webhook: WebhookInfo;
     webhook_secret_saved: boolean;
     webhook_url: string;
+    rate_status: Record<string, Record<string, { wait: number; used_today: number; daily: number }>>;
 }) {
     const [busy, setBusy] = useState<string | null>(null);
 
@@ -76,6 +78,11 @@ export default function Messengers({
                         ← Интеграции
                     </Link>
                 }
+                action={
+                    <LinkButton href="/admin/offers/test-send" variant="outline" icon="mail" size="sm">
+                        Тест отправки КП
+                    </LinkButton>
+                }
             />
 
             {error ? <Alert tone="warning">{error}</Alert> : null}
@@ -97,6 +104,21 @@ export default function Messengers({
                         ))}
                     </ul>
                 )}
+            </Panel>
+
+            <Panel title="Лимиты отправки (кэш)">
+                <Table
+                    columns={['Вид', 'Канал', 'Сегодня', 'Лимит', 'Пауза, с']}
+                    rows={Object.entries(rate_status).flatMap(([kind, channels]) =>
+                        Object.entries(channels ?? {}).map(([ch, r]) => [
+                            kind === 'send' ? 'отправка' : 'проверка номеров',
+                            ch,
+                            String(r.used_today),
+                            String(r.daily),
+                            r.wait > 0 ? String(r.wait) : '—',
+                        ]),
+                    )}
+                />
             </Panel>
 
             <Panel title="Лимиты MAX / VK">

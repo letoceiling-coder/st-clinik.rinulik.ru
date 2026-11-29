@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Services\IntegrationSettings;
+use App\Services\Offers\OutreachRateGuard;
 use App\Services\Parser\ParserMessengerClient;
 use App\Services\Parser\ParserMessengerException;
 use Illuminate\Http\RedirectResponse;
@@ -11,7 +12,7 @@ use RuntimeException;
 
 class MessengerIntegrationController extends AdminController
 {
-    public function index(ParserMessengerClient $client): Response
+    public function index(ParserMessengerClient $client, OutreachRateGuard $guard): Response
     {
         $webhookSecretOk = filled(config('services.parser_ai.webhook_secret'));
 
@@ -28,6 +29,18 @@ class MessengerIntegrationController extends AdminController
                 $webhook = $client->webhook()['webhook'] ?? null;
                 $maxProfiles = $client->maxProfiles()['profiles'] ?? [];
                 $vkProfiles = $client->vkProfiles()['profiles'] ?? [];
+                foreach ($maxProfiles as $profile) {
+                    if (is_array($profile) && isset($profile['limits']['sentToday'], $profile['limits']['dailyLimit'])) {
+                        $guard->applyParserDaily('send', 'max', (int) $profile['limits']['sentToday'], (int) $profile['limits']['dailyLimit']);
+                        break;
+                    }
+                }
+                foreach ($vkProfiles as $profile) {
+                    if (is_array($profile) && isset($profile['limits']['sentToday'], $profile['limits']['dailyMessages'])) {
+                        $guard->applyParserDaily('send', 'vk', (int) $profile['limits']['sentToday'], (int) $profile['limits']['dailyMessages']);
+                        break;
+                    }
+                }
             } catch (ParserMessengerException|\Throwable $e) {
                 $error = $e->getMessage();
             }
@@ -44,6 +57,7 @@ class MessengerIntegrationController extends AdminController
             'webhook' => $webhook,
             'webhook_secret_saved' => $webhookSecretOk,
             'webhook_url' => url('/webhooks/parser'),
+            'rate_status' => $guard->status(),
         ]);
     }
 

@@ -21,6 +21,8 @@ class OrganizationContact extends Model
         'yandex' => 'Яндекс',
         'site' => 'Сайт клиники',
         'manual' => 'Вручную',
+        'clinic' => 'Клиника',
+        'phone_check' => 'Проверка по номеру',
     ];
 
     protected $guarded = ['id'];
@@ -30,6 +32,8 @@ class OrganizationContact extends Model
         return [
             'is_verified' => 'boolean',
             'do_not_contact' => 'boolean',
+            'checked_at' => 'datetime',
+            'presence' => 'array',
         ];
     }
 

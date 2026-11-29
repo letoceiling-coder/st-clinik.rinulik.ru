@@ -164,18 +164,48 @@
 
 .offer-dispatch {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
     gap: var(--space-3);
     margin-top: var(--space-3);
 }
 .offer-dispatch__item {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-2);
     align-content: start;
     min-width: 0;
     overflow-wrap: anywhere;
 }
 .offer-dispatch__item.is-off { opacity: 0.6; }
+.offer-dispatch__contact {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.offer-dispatch__actions {
+    margin-top: auto;
+}
+.offer-dispatch__phone-check {
+    margin-bottom: var(--space-3);
+}
+.offer-dispatch__rate {
+    margin-top: var(--space-1);
+}
+.offer-dispatch__actions .btn,
+.offer-dispatch__send {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+}
+.offer-test-preview__text {
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-12);
+    background: var(--color-surface-muted);
+    white-space: pre-wrap;
+    font-size: var(--fs-sm);
+    max-height: 240px;
+    overflow: auto;
+}
 .offer-ai-suggestion {
     display: grid;
     gap: var(--space-2);

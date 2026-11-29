@@ -12,17 +12,21 @@ use App\Models\Offer;
 use App\Models\OfferApplication;
 use App\Models\OfferTemplate;
 use App\Models\OfferTemplateVersion;
+use App\Models\OrganizationContact;
 use App\Models\OutreachMessage;
 use App\Models\ParsedOrganization;
 use App\Models\StopListEntry;
 use App\Rules\RussianPhone;
 use App\Services\Assistant\AssistantBudgetExceeded;
 use App\Services\Audit;
+use App\Services\Offers\CampaignService;
+use App\Services\Offers\ContactValidator;
 use App\Services\Offers\OfferCopywriter;
 use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferRenderer;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OfferSettings;
+use App\Services\Offers\PhonePresenceChecker;
 use App\Services\Parser\ParsedOrganizationImporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -64,7 +68,7 @@ class OfferController extends AdminController
         ]);
     }
 
-    public function show(Offer $offer, OfferDispatchService $dispatch, OfferCopywriter $copywriter): Response
+    public function show(Request $request, Offer $offer, OfferDispatchService $dispatch, OfferCopywriter $copywriter): Response
     {
         $offer->load(['clinic.city:id,name', 'templateVersion.template:id,name', 'creator:id,name', 'demoLinks.visits', 'applications.processor:id,name']);
         $recipients = $offer->recipients()->with('campaign:id,name')->latest('id')->get();
@@ -121,6 +125,7 @@ class OfferController extends AdminController
                 'sent_at' => $r->sent_at?->format('d.m.Y H:i'),
             ])->values(),
             'dispatch' => $dispatch->channels($offer),
+            'phone_check_summary' => $request->session()->get('phone_check_summary'),
             'outreach_messages' => OutreachMessage::query()->where('offer_id', $offer->id)->latest('id')->limit(100)->get()->map(fn (OutreachMessage $m) => [
                 'id' => $m->id,
                 'direction' => $m->direction,
@@ -193,6 +198,57 @@ class OfferController extends AdminController
         return redirect()->route('admin.offers.index')
             ->with('success', $message)
             ->with('error', $failed === [] ? null : 'Не удалось: '.implode('; ', array_slice($failed, 0, 5)).(count($failed) > 5 ? ' и ещё '.(count($failed) - 5) : ''));
+    }
+
+    public function checkContact(Request $request, Offer $offer, ContactValidator $validator, OfferDispatchService $dispatch): RedirectResponse
+    {
+        $data = $request->validate([
+            'channel' => ['required', 'string', Rule::in(['telegram', 'max', 'vk', 'email'])],
+            'contact' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $offer->loadMissing('clinic');
+        $channels = collect($dispatch->channels($offer))->keyBy('key');
+        $info = $channels->get($data['channel']);
+        $value = filled($data['contact'] ?? null) ? (string) $data['contact'] : (string) ($info['contact'] ?? '');
+        if ($value === '') {
+            return back()->with('error', 'Нет контакта для проверки.');
+        }
+
+        $types = CampaignService::CONTACT_TYPES[$data['channel']] ?? [];
+        $row = OrganizationContact::query()
+            ->where('clinic_id', $offer->clinic_id)
+            ->whereIn('type', $types)
+            ->where('value', $value)
+            ->first();
+
+        if ($row !== null) {
+            $row = $validator->check($row, remote: true);
+            $note = $row->check_note;
+
+            return back()->with(
+                in_array((string) $row->check_status, ['ok', 'unchecked'], true) ? 'success' : 'error',
+                $note ?? 'Проверка завершена: '.$row->check_status,
+            );
+        }
+
+        $result = $validator->checkValue($data['channel'], $value, remote: true);
+
+        return back()->with(
+            in_array($result['status'], ['ok', 'unchecked'], true) ? 'success' : 'error',
+            $result['note'] ?? 'Статус: '.$result['status'],
+        );
+    }
+
+    public function checkPhones(Offer $offer, PhonePresenceChecker $checker): RedirectResponse
+    {
+        $offer->loadMissing('clinic');
+        $result = $checker->checkClinic($offer->clinic);
+        $message = $result['pause'] ?? 'Проверка номеров завершена.';
+
+        return back()
+            ->with('phone_check_summary', $result['rows'])
+            ->with($result['pause'] !== null ? 'error' : 'success', $message);
     }
 
     /** Отправка КП в один канал из карточки КП. */

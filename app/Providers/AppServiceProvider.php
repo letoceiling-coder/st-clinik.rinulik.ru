@@ -17,6 +17,7 @@ use App\Repositories\Eloquent\EloquentClinicRepository;
 use App\Repositories\Eloquent\EloquentDoctorRepository;
 use App\Repositories\Eloquent\EloquentReviewRepository;
 use App\Services\IntegrationSettings;
+use App\Services\Offers\DnsChecker;
 use App\Services\Parser\ParserMessengerClient;
 use App\Services\Seo;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -44,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Seo::class);
         // Не singleton: ключ парсера читается из конфига в момент использования (центр интеграций, тесты).
         $this->app->bind(ParserMessengerClient::class, fn (): ParserMessengerClient => ParserMessengerClient::fromConfig());
+        $this->app->singleton(DnsChecker::class);
 
         // До boot всех провайдеров: пакетам (Sentry, почта, диски) нужны ключи из админки уже при их загрузке.
         $this->app->booting(function (): void {

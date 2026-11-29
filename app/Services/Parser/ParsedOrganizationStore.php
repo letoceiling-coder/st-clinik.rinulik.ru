@@ -5,6 +5,7 @@ namespace App\Services\Parser;
 use App\Models\City;
 use App\Models\Clinic;
 use App\Models\OrganizationContact;
+use App\Services\Offers\ContactValidator;
 use App\Models\ParsedOrganization;
 use App\Models\ParserTask;
 use App\Models\Region;
@@ -24,7 +25,10 @@ class ParsedOrganizationStore
     /** @var array<string, int>|null */
     private ?array $cityIds = null;
 
-    public function __construct(private readonly ParsedOrganizationNormalizer $normalizer) {}
+    public function __construct(
+        private readonly ParsedOrganizationNormalizer $normalizer,
+        private readonly ContactValidator $contactValidator,
+    ) {}
 
     /**
      * @param  list<array<string, mixed>>  $items
@@ -267,8 +271,28 @@ class ParsedOrganizationStore
         }
 
         foreach ($contacts as $contact) {
+            $type = (string) $contact['type'];
+            $value = mb_substr((string) $contact['value'], 0, 255);
+            if (in_array($type, ['telegram', 'vk', 'max', 'email'], true)) {
+                $syntax = $this->contactValidator->syntax($type, $value);
+                if ($syntax['status'] === 'service') {
+                    continue;
+                }
+                $attrs = ['source' => 'yandex', 'clinic_id' => $record->clinic_id];
+                if (in_array($syntax['status'], ['bot', 'invalid'], true)) {
+                    $attrs['check_status'] = $syntax['status'];
+                    $attrs['check_note'] = $syntax['note'];
+                    $attrs['checked_at'] = now();
+                }
+                OrganizationContact::query()->firstOrCreate(
+                    ['parsed_organization_id' => $record->id, 'type' => $type, 'value' => $value],
+                    $attrs,
+                );
+
+                continue;
+            }
             OrganizationContact::query()->firstOrCreate(
-                ['parsed_organization_id' => $record->id, 'type' => $contact['type'], 'value' => mb_substr($contact['value'], 0, 255)],
+                ['parsed_organization_id' => $record->id, 'type' => $type, 'value' => $value],
                 ['source' => 'yandex', 'clinic_id' => $record->clinic_id],
             );
         }
