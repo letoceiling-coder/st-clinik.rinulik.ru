@@ -119,17 +119,22 @@ class OptOutService
     {
         $clinic = $request->clinic;
         if ($clinic === null || ! $clinic->isOwnerless()) {
+            $request->update(['result_note' => $clinic === null ? 'клиника не найдена' : 'у клиники есть владелец — удаление вручную']);
+
             return;
         }
 
         DB::transaction(function () use ($request, $clinic, $by): void {
             $this->writeSuppressions($clinic);
-            $hasHistory = $clinic->appointments()->exists()
-                || $clinic->reviews()->exists()
-                || $clinic->leads()->exists()
-                || Payment::query()->where('clinic_id', $clinic->id)->exists();
+            // Какая история мешает удалить карточку — пишем в заявку, чтобы администратор видел причину.
+            $history = array_keys(array_filter([
+                'записи' => $clinic->appointments()->exists(),
+                'отзывы' => $clinic->reviews()->exists(),
+                'заявки' => $clinic->leads()->exists(),
+                'платежи' => Payment::query()->where('clinic_id', $clinic->id)->exists(),
+            ]));
 
-            if ($hasHistory) {
+            if ($history !== []) {
                 $clinic->update([
                     'phone' => null,
                     'email' => null,
@@ -141,7 +146,7 @@ class OptOutService
                 $request->update([
                     'status' => 'kept',
                     'executed_at' => now(),
-                    'result_note' => 'оставлена скрытой: есть история записей/отзывов',
+                    'result_note' => 'оставлена скрытой: есть '.implode(', ', $history),
                 ]);
                 Audit::log('offers.deletion_executed', $request, ['by' => $by?->id, 'kept' => true]);
 

@@ -96,6 +96,8 @@ class OfferOutreachStage2Test extends TestCase
         $clinicId = $offer->clinic_id;
         $request = app(OptOutService::class)->requestDeletion($offer->clinic, 'link', $offer, null, null);
         app(OptOutService::class)->executeDeletion($request, $this->superadmin());
+        $request->refresh();
+        $this->assertSame('done', $request->status, 'status='.$request->status.' note='.($request->result_note ?? '-'));
         $this->assertDatabaseMissing('clinics', ['id' => $clinicId]);
         $this->assertTrue(OutreachSuppression::blocks('yandex_id', $yandexId));
     }
