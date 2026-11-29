@@ -82,7 +82,7 @@ export default function OfferTestSend({
                 title="Тест отправки КП"
                 text="Отправка без кампании и воронки: только проверка текста, лимитов и доставки."
                 action={
-                    <LinkButton href="/admin/offers" variant="outline" icon="arrow-left">
+                    <LinkButton href="/admin/offers" variant="outline" icon="chevron-left">
                         К списку КП
                     </LinkButton>
                 }

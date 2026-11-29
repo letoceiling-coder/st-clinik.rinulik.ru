@@ -72,7 +72,7 @@ const contentOf = (source: Props['template'], defaults: Content, messenger_defau
     Object.fromEntries(
         ALL_FIELDS.map((key) => [
             key,
-            source?.content?.[key] ?? (source ? '' : defaults[key] ?? messenger_defaults[key.replace('_text', '')] ?? ''),
+            source?.content?.[key] ?? (source ? '' : defaults[key] ?? messenger_defaults?.[key.replace('_text', '')] ?? ''),
         ]),
     ) as Content;
 
@@ -97,7 +97,7 @@ export default function AdminOfferTemplate({
     const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
     const [clinicId, setClinicId] = useState<number | ''>(sample_clinics[0]?.id ?? '');
     const [tab, setTab] = useState<PreviewTab>('web');
-    const preview = useHttp<Content & { clinic_id: number | '' }, Rendered>({ ...contentOf(template, defaults), clinic_id: '' });
+    const preview = useHttp<Content & { clinic_id: number | '' }, Rendered>({ ...contentOf(template, defaults, messenger_defaults), clinic_id: '' });
     const test = useForm({ channel: 'email', phone: '' });
 
     const content = Object.fromEntries(ALL_FIELDS.map((key) => [key, form.data[key]])) as Content;

@@ -24,7 +24,13 @@ export default function DeletionRequests({ requests, statuses }: { requests: Row
         if (!row.ownerless || row.status !== 'pending') {
             return;
         }
-        if (!(await confirmDialog('Удалить клинику сейчас? Действие необратимо для карточек без истории.'))) {
+        const confirmed = await confirmDialog({
+            title: 'Удалить клинику сейчас?',
+            message: `«${row.clinic.name}»: карточка, контакты и КП удалятся без возможности восстановления. Если у клиники есть записи, отзывы или платежи, она останется скрытой.`,
+            confirmLabel: 'Удалить',
+            danger: true,
+        });
+        if (!confirmed) {
             return;
         }
         form.post(`/admin/offers/deletions/${row.id}/execute`, { preserveScroll: true });
@@ -34,7 +40,8 @@ export default function DeletionRequests({ requests, statuses }: { requests: Row
         form.post(`/admin/offers/deletions/${row.id}/reject`, { preserveScroll: true });
     };
 
-    const tone = (status: string) => (status === 'pending' ? 'warning' : status === 'done' ? 'success' : status === 'kept' ? 'info' : 'muted');
+    const tone = (status: string): 'warning' | 'success' | 'info' | undefined =>
+        status === 'pending' ? 'warning' : status === 'done' ? 'success' : status === 'kept' ? 'info' : undefined;
 
     return (
         <div className="stack-lg">
@@ -42,7 +49,7 @@ export default function DeletionRequests({ requests, statuses }: { requests: Row
                 title="Отказы и удаления"
                 text="Запросы на отказ от сообщений и удаление карточек из каталога."
                 action={
-                    <LinkButton href="/admin/offers" variant="outline" icon="arrow-left">
+                    <LinkButton href="/admin/offers" variant="outline" icon="chevron-left">
                         К КП
                     </LinkButton>
                 }

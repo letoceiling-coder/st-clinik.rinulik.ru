@@ -263,9 +263,9 @@ export function DispatchPanel({
                             </div>
                             {c.contact ? <span className="offer-dispatch__contact text-sm text-muted">{c.contact}</span> : null}
                             {c.check ? (
-                                <Badge tone={CHECK_TONE[c.check.status]} title={c.check.note ?? undefined}>
-                                    {CHECK_LABELS[c.check.status] ?? c.check.status}
-                                </Badge>
+                                <span title={c.check.note ?? undefined}>
+                                    <Badge tone={CHECK_TONE[c.check.status]}>{CHECK_LABELS[c.check.status] ?? c.check.status}</Badge>
+                                </span>
                             ) : null}
                             {c.reason ? <span className="text-xs text-muted">{c.reason}</span> : null}
                             {needsContact && !disabled ? (

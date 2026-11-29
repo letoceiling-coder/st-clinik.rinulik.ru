@@ -130,7 +130,8 @@ class OptOutService
             $history = array_keys(array_filter([
                 'записи' => $clinic->appointments()->exists(),
                 'отзывы' => $clinic->reviews()->exists(),
-                'заявки' => $clinic->leads()->exists(),
+                // Демо-заявки демо-кабинета КП — не история клиники.
+                'заявки' => $clinic->leads()->where('source', '!=', DemoCabinetData::LEAD_SOURCE)->exists(),
                 'платежи' => Payment::query()->where('clinic_id', $clinic->id)->exists(),
             ]));
 
@@ -158,6 +159,7 @@ class OptOutService
                 ->where(fn ($q) => $q->where('clinic_id', $clinic->id)
                     ->orWhereIn('parsed_organization_id', $parsed->pluck('id')))
                 ->delete();
+            $clinic->leads()->where('source', DemoCabinetData::LEAD_SOURCE)->delete();
             Offer::query()->where('clinic_id', $clinic->id)->delete();
             foreach ($parsed as $row) {
                 $row->delete();
