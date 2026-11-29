@@ -19,6 +19,9 @@ class DatabaseBackupOffsiteTest extends TestCase
 
     public function test_sqlite_backup_is_refused(): void
     {
+        // CI гоняет тесты на PostgreSQL, поэтому SQLite задаём явно.
+        config()->set('database.default', 'sqlite');
+
         $this->artisan('db:backup')->assertFailed();
     }
 
