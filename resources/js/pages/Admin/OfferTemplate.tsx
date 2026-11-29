@@ -61,7 +61,12 @@ const FIELDS: { key: Field; label: string; rows?: number; hint?: string }[] = [
     { key: 'email_subject', label: 'Тема письма' },
     { key: 'email_body', label: 'Текст письма', rows: 8, hint: 'Из него собираются HTML и текстовая версии. Ссылка на отписку добавится автоматически, если не вставить {unsubscribe_link}.' },
     { key: 'sms_text', label: 'SMS', rows: 2, hint: 'Не больше 2 SMS (134 знака кириллицей). Используйте {offer_link} — это короткая ссылка.' },
-    { key: 'messenger_text', label: 'MAX, VK, Telegram, WhatsApp', rows: 5, hint: 'Менеджер копирует и отправляет вручную.' },
+    {
+        key: 'messenger_text',
+        label: 'Общий текст мессенджеров',
+        rows: 5,
+        hint: 'Для Telegram, MAX и VK, если у них нет своего текста ниже, и для WhatsApp (вручную). Строка «СТОП» со ссылкой отказа добавится автоматически.',
+    },
     { key: 'call_script', label: 'Скрипт звонка (необязательно)', rows: 5 },
 ];
 
