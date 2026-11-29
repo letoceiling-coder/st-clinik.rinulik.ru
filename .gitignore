@@ -29,6 +29,7 @@ Homestead.yaml
 Thumbs.db
 /tmp-deploy
 /st-clinik-deploy.tgz
+/deploy.tar
 /test-results
 /tests/playwright/screenshots
 /.claude/hooks/.state.json

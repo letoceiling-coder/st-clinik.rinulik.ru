@@ -45,6 +45,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Validate AI skills
+        run: php scripts/qa/validate-skills.php
       - run: vendor/bin/pint --test
       - run: npm ci
       # Известные старые ошибки типов (Dash.tsx, YandexMap.tsx, web-push.ts) не блокируют деплой; новые видны в логе.

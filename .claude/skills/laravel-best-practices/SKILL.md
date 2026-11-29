@@ -1,59 +1,48 @@
 ---
 name: laravel-best-practices
-description: "Apply this skill whenever writing, reviewing, or refactoring Laravel PHP code. This includes creating or modifying controllers, models, migrations, form requests, policies, jobs, scheduled commands, service classes, and Eloquent queries. Triggers for N+1 and query performance issues, caching strategies, authorization and security patterns, validation, error handling, queue and job configuration, route definitions, and architectural decisions. Also use for Laravel code reviews and refactoring existing Laravel code to follow best practices. Covers any task involving Laravel backend PHP code patterns."
-license: MIT
-metadata:
-  author: laravel
+description: Laravel 13 в МирКлиник: контроллеры, Form Request или inline-валидация как в соседнем коде, сервисы app/Services, Eloquent, очереди, транзакции. Применять при любом изменении PHP в app/, routes/, database/.
 ---
 
-# Laravel Best Practices
+# Laravel 13 в МирКлиник
 
-Best practices for Laravel, organized as an index of rule files. Each rule file teaches what to do and why. For exact API syntax, verify with `search-docs`.
+## Назначение
+Писать PHP так, как уже написан этот репозиторий: Laravel 13.34, PHP 8.3, явные типы, сервисы по доменам, без второго каркаса поверх фреймворка.
 
-## Consistency First
+## Когда применять
+Любая правка `app/`, `routes/`, `database/`, `config/`. Не применять к чистой вёрстке без PHP.
 
-Before applying any rule, check what the application already does. Laravel offers multiple valid approaches, and the best choice is the one the codebase already uses, even if another pattern would be theoretically better. Inconsistency is worse than a suboptimal pattern.
+## Границы
+Не вводить слой Actions/DTO, пока соседний модуль его не использует. Не ставить пакеты без просьбы. Не менять контракт Inertia-props страницы при «рефакторинге».
 
-Check sibling files, related controllers, models, or tests for established patterns. If one exists, follow it. Don't introduce a second way. These rules are defaults for when no pattern exists yet, not overrides.
+## Порядок работы
+1. Прочитать соседний контроллер и сервис того же модуля.
+2. Найти, есть ли уже метод в `app/Services/*`.
+3. Повторить стиль валидации: публичные формы чаще валидируют в сервисе (`ReviewService::validate`), кабинет — в контроллере (`Cabinet/AppointmentController`).
+4. Изменение данных записи, оплаты и отзыва обернуть в транзакцию, если соседний сервис так делает (`AppointmentBookingService`).
+5. Прогнать узкий `php artisan test --compact` и `vendor/bin/pint --dirty`.
 
-## How to Apply
+## Правила
+- Конструктор через promotion, возвращаемые типы, фигурные скобки у условий.
+- Имена маршрутов и `route()`, не зашитые пути в письмах.
+- Исключения пользователю — русские сообщения валидации, как в `BookingController` и `ReviewService`.
+- Очередные уведомления — `ShouldQueue`, отправка через существующий диспетчер, не `Mail::` в обход журнала.
+- Миграции аддитивные: nullable-колонки и обратимый `down`. Не править уже применённые миграции.
 
-1. Check the changed files, nearby code, project configuration, and relevant tests for established patterns. Deviate only for a correctness or security defect, and call the deviation out.
-2. Map every affected concern to the rule index below. Read each mapped rule file before editing. Skip unrelated rule files.
-3. Make the smallest coherent change. Keep the application's architecture and naming instead of introducing a second pattern for the same job.
-4. Verify version-sensitive Laravel APIs for the installed version with `search-docs`, or inspect the installed framework when it is unavailable.
-5. Run the narrowest relevant tests first, then the project's formatting and static-analysis checks when the change warrants them.
-6. Re-read the diff against every mapped rule before finishing.
+## Ориентиры в коде
+`app/Services/AppointmentBookingService.php`, `app/Services/ReviewService.php`, `app/Http/Controllers/BookingController.php`, `routes/web.php`, `bootstrap/app.php`.
 
-## Rule Index
+## Типичные ошибки
+Дублировать смену статуса записи мимо `changeStatus`. Ловить `Throwable` и глотать ошибку оплаты. Писать сырой SQL со строковой подстановкой id.
 
-Cross-cutting changes often need more than one rule file.
+## Проверки
+`vendor/bin/pint --dirty` и feature-тест затронутого сценария. Новый класс без теста на успех и на отказ доступа не готов.
 
-| Concern | Read |
-| --- | --- |
-| Query count, eager loading, indexes, large datasets | [`rules/db-performance.md`](rules/db-performance.md) |
-| Subqueries, aggregates, complex ordering and query plans | [`rules/advanced-queries.md`](rules/advanced-queries.md) |
-| Models, relationships, scopes, casts | [`rules/eloquent.md`](rules/eloquent.md) |
-| Authentication, authorization, input safety, secrets, uploads | [`rules/security.md`](rules/security.md) |
-| Form Requests and validation rules | [`rules/validation.md`](rules/validation.md) |
-| Controllers, route binding, resources, middleware | [`rules/routing.md`](rules/routing.md) |
-| Schema changes, columns, foreign keys, indexes | [`rules/migrations.md`](rules/migrations.md) |
-| Jobs, retries, uniqueness, batches, Horizon | [`rules/queue-jobs.md`](rules/queue-jobs.md) |
-| Cache lifetime, invalidation, locks, memoization | [`rules/caching.md`](rules/caching.md) |
-| Outbound requests, retries, timeouts, fakes | [`rules/http-client.md`](rules/http-client.md) |
-| Exceptions, reporting, rendering, log context | [`rules/error-handling.md`](rules/error-handling.md) |
-| Events and notifications | [`rules/events-notifications.md`](rules/events-notifications.md) |
-| Mailables and mail assertions | [`rules/mail.md`](rules/mail.md) |
-| Scheduled tasks and overlap protection | [`rules/scheduling.md`](rules/scheduling.md) |
-| Collections, lazy iteration, bulk operations | [`rules/collections.md`](rules/collections.md) |
-| Blade components, attributes, composers | [`rules/blade-views.md`](rules/blade-views.md) |
-| Environment values and application configuration | [`rules/config.md`](rules/config.md) |
-| Tests: coverage, factories, fakes, and assertions | the `testing-best-practices` skill |
-| Naming, helpers, file boundaries, PHP style | [`rules/style.md`](rules/style.md) |
-| Actions, services, dependencies, application structure | [`rules/architecture.md`](rules/architecture.md) |
+## Контрольный список
+- [ ] Соседний сервис переиспользован
+- [ ] Валидация и русские сообщения на месте
+- [ ] Авторизация не заменена одной проверкой `auth`
+- [ ] Pint и узкий PHPUnit зелёные
 
-## Decision Rules
-
-- Prefer framework features and existing application abstractions over new helpers or dependencies.
-- Avoid speculative abstractions. Extract code when it creates a clear domain boundary, removes meaningful duplication, or makes behavior independently testable.
-- Keep database access out of Blade views and prevent hidden N+1 queries across controllers, resources, jobs, and serialization.
+## Связанные навыки
+`mirklinik-architecture`, `database-engineering`, `testing-best-practices`, `security-testing`.
+Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.

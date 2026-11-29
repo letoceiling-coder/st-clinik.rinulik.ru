@@ -1,12 +1,15 @@
 # mirklinik.ru — правила проекта
 
-- Сначала читай `PROJECT_MAP.md` (структура, статусы, бизнес-правила, команды проверок); ТЗ — `tz.md`.
-- Не меняй бизнес-логику при визуальном редизайне; сохраняй API-контракты и props Inertia-страниц.
-- Стили — только через токены `resources/css/tokens.css` и существующие компоненты `resources/js/components/ui/`; не дублируй правила CSS.
-- Формы с ПД — skill `medical-forms`. Правки клиники из ЛК всегда идут через модерацию.
-- Не трогай `.env*` и секреты; без разрешения пользователя — никаких commit, push, deploy, миграций на прод-БД, новых зависимостей.
-- Анализ — через read-only агентов `design-auditor`, `laravel-auditor`, `qa-engineer`; код меняет основной агент после согласования плана. Не запускай агентов параллельно без необходимости.
-- Playwright — только с `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8000`.
+- Сначала читай соседний код и `docs/ai/SKILLS_ARCHITECTURE.md`. Карта модулей — `PROJECT_MAP.md`, ТЗ — `tz.md`.
+- Бери 2–4 навыка из `.claude/skills` по задаче, не загружай все 30. Описание во frontmatter — критерий выбора.
+- Не дублируй сервис, страницу и CSS. Не ставь зависимости и не меняй стек без просьбы. React Router и Tailwind не добавлять.
+- Стили — токены `resources/css/tokens.css` и `resources/js/components/ui/`. Контракты Inertia-props не ломать при визуальной правке.
+- Формы с персональными данными — навык `medical-forms`. Правки клиники из кабинета идут через модерацию.
+- Локально только пишем код: не запускать artisan, тесты, сборку, миграции и dev-сервер. Это правило важнее команд из блока Laravel Boost ниже. Цепочка: код → commit → push в `master` → CI и деплой → проверка на сервере.
+- Тесты, `pint --test` и сборку выполняет CI (`.github/workflows/deploy.yml`) до деплоя. На боевом контейнере `php artisan test` не запускать: можно затереть рабочую базу. Не объявляй проверку пройденной, если не видел результат, и не отключай тест ради зелёного результата.
+- После деплоя проверь на сервере коммит, `migrate:status`, контейнеры, `/up`, главную и `laravel.log`.
+- Не трогай `.env*` и секреты. Без явной просьбы — никаких commit, push, deploy, миграций и рестартов на `94.154.11.18`.
+- Анализ — через read-only агентов `design-auditor`, `laravel-auditor`, `qa-engineer`; код меняет основной агент. Не запускай агентов параллельно без необходимости.
 
 <laravel-boost-guidelines>
 === foundation rules ===
@@ -78,13 +81,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Use TitleCase for Enum keys: `FavoritePerson`, `BestLake`, `Monthly`.
 - Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
 - Use array shape type definitions in PHPDoc blocks.
-
-=== deployments rules ===
-
-# Deployment
-
-- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
-- Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
 
 === inertia-laravel/core rules ===
 
