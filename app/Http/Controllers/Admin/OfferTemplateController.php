@@ -255,7 +255,12 @@ class OfferTemplateController extends AdminController
         return collect(OfferTemplateVersion::CONTENT_FIELDS)->mapWithKeys(fn (string $f) => [$f => $data[$f] ?? null])->all();
     }
 
-    /** @return array{offer_link: string, demo_link: string, unsubscribe_link: string} */
+    /**
+     * Условные ссылки предпросмотра. Ссылка на презентацию показывается всегда, чтобы строка с ней была видна;
+     * в настоящем КП она есть, только если к шаблону загружен PDF.
+     *
+     * @return array{offer_link: string, demo_link: string, unsubscribe_link: string, stop_link: string, presentation_link: string}
+     */
     private function sampleLinks(): array
     {
         return [
@@ -263,6 +268,7 @@ class OfferTemplateController extends AdminController
             'demo_link' => url('/o/XXXXXXXXXX/demo'),
             'unsubscribe_link' => '{unsubscribe_link}',
             'stop_link' => url('/o/XXXXXXXXXX/stop'),
+            'presentation_link' => url('/o/XXXXXXXXXX/presentation'),
         ];
     }
 
