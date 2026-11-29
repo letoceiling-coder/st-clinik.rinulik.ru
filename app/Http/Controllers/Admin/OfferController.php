@@ -12,6 +12,7 @@ use App\Models\Offer;
 use App\Models\OfferApplication;
 use App\Models\OfferTemplate;
 use App\Models\OfferTemplateVersion;
+use App\Models\OutreachMessage;
 use App\Models\ParsedOrganization;
 use App\Models\StopListEntry;
 use App\Rules\RussianPhone;
@@ -120,6 +121,15 @@ class OfferController extends AdminController
                 'sent_at' => $r->sent_at?->format('d.m.Y H:i'),
             ])->values(),
             'dispatch' => $dispatch->channels($offer),
+            'outreach_messages' => OutreachMessage::query()->where('offer_id', $offer->id)->latest('id')->limit(100)->get()->map(fn (OutreachMessage $m) => [
+                'id' => $m->id,
+                'direction' => $m->direction,
+                'channel' => $m->channel,
+                'text' => $m->text,
+                'status' => $m->status,
+                'read_at' => $m->read_at?->format('d.m.Y H:i'),
+                'created_at' => $m->created_at?->format('d.m.Y H:i'),
+            ])->values(),
             'extra' => [
                 'text' => (string) ($offer->extra_note ?? ''),
                 'max' => OfferCopywriter::MAX_LENGTH,

@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'unsubscribe/*',
             'webhooks/max',
             'webhooks/vk',
+            'webhooks/parser',
         ]);
 
         $middleware->web(append: [

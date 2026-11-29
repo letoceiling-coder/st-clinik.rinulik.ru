@@ -1,0 +1,264 @@
+<?php
+
+namespace App\Services\Offers;
+
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
+use App\Models\OutreachMessage;
+use App\Models\ParserEvent;
+use App\Models\StopListEntry;
+use App\Models\User;
+use App\Models\UserNotification;
+use App\Notifications\SystemAlertNotification;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Throwable;
+
+class MessengerEventHandler
+{
+    private const OK_STATUSES = ['authorized', 'connected', 'online'];
+
+    public function __construct(
+        private readonly OfferSettings $settings,
+    ) {}
+
+    public function handle(ParserEvent $event): void
+    {
+        if ($event->processed_at !== null) {
+            return;
+        }
+
+        try {
+            $type = (string) ($event->payload['type'] ?? $event->type);
+            $data = (array) ($event->payload['data'] ?? []);
+
+            if (str_ends_with($type, '.reply') || str_ends_with($type, '.received')) {
+                $this->handleInbound($type, $data);
+            } elseif (str_ends_with($type, '.read')) {
+                $this->handleRead($type, $data);
+            } elseif (in_array($type, ['account.status', 'vk.profile.status', 'max.profile.status'], true)) {
+                $this->handleAccountStatus($type, $data);
+            }
+
+            $event->update(['processed_at' => now(), 'error' => null]);
+        } catch (Throwable $e) {
+            $event->update(['error' => mb_substr($e->getMessage(), 0, 1000)]);
+            throw $e;
+        }
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function handleInbound(string $type, array $data): void
+    {
+        $message = (array) ($data['message'] ?? []);
+        if (($message['outgoing'] ?? false) === true) {
+            return;
+        }
+
+        $channel = $this->channelFromType($type);
+        if ($channel === null) {
+            return;
+        }
+
+        $recipient = $this->resolveRecipient($type, $channel, $data);
+        if ($recipient === null) {
+            return;
+        }
+
+        $text = (string) ($message['text'] ?? '');
+        $chatId = $this->chatIdFromInbound($type, $channel, $data, $message);
+        $messageId = (string) ($message['id'] ?? '');
+
+        OutreachMessage::query()->create([
+            'campaign_recipient_id' => $recipient->id,
+            'offer_id' => $recipient->offer_id,
+            'clinic_id' => $recipient->clinic_id,
+            'channel' => $channel,
+            'direction' => 'in',
+            'chat_id' => $chatId !== '' ? $chatId : null,
+            'message_id' => $messageId !== '' ? $messageId : null,
+            'text' => $text,
+            'status' => 'received',
+            'payload' => $data,
+        ]);
+
+        if ($recipient->chat_replied_at === null) {
+            $recipient->chat_replied_at = now();
+        }
+        $recipient->chat_reply_count = (int) $recipient->chat_reply_count + 1;
+        $recipient->save();
+
+        $this->notifyManagers($recipient, $channel, $text);
+
+        if (preg_match('/^\s*(стоп|stop|отписаться)\b/iu', $text) === 1) {
+            StopListEntry::add($channel, $recipient->contact, 'unsubscribed', null, 'Ответ «СТОП» в мессенджере');
+            $recipient->advance('unsubscribed');
+        }
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function handleRead(string $type, array $data): void
+    {
+        $sent = (array) ($data['sent'] ?? []);
+        $sentId = (string) ($sent['sentId'] ?? '');
+        $clientRef = (string) ($sent['clientRef'] ?? '');
+
+        $outbound = null;
+        if ($sentId !== '') {
+            $outbound = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->first();
+        }
+        if ($outbound === null && $clientRef !== '' && preg_match('/^cr:(\d+)$/', $clientRef, $m)) {
+            $outbound = OutreachMessage::query()
+                ->where('campaign_recipient_id', (int) $m[1])
+                ->where('direction', 'out')
+                ->latest('id')
+                ->first();
+        }
+        if ($outbound === null) {
+            return;
+        }
+
+        $readAt = now();
+        OutreachMessage::query()
+            ->where('campaign_recipient_id', $outbound->campaign_recipient_id)
+            ->where('direction', 'out')
+            ->whereNull('read_at')
+            ->update(['read_at' => $readAt, 'status' => 'read']);
+
+        $recipient = $outbound->campaign_recipient_id !== null
+            ? CampaignRecipient::query()->find($outbound->campaign_recipient_id)
+            : null;
+        if ($recipient === null) {
+            return;
+        }
+        if ($recipient->chat_read_at === null) {
+            $recipient->chat_read_at = $readAt;
+        }
+        $recipient->advance('opened');
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function handleAccountStatus(string $type, array $data): void
+    {
+        $status = (string) ($data['status'] ?? '');
+        if (in_array($status, self::OK_STATUSES, true)) {
+            return;
+        }
+        $channel = match ($type) {
+            'account.status' => 'telegram',
+            'vk.profile.status' => 'vk',
+            'max.profile.status' => 'max',
+            default => 'messenger',
+        };
+        $reason = (string) ($data['reason'] ?? $status);
+        $cacheKey = "parser:messenger:alert:{$channel}";
+        if (Cache::has($cacheKey)) {
+            return;
+        }
+        Cache::put($cacheKey, true, now()->addHour());
+
+        $title = "Аккаунт {$channel} отключён от парсера";
+        $body = "{$title}: {$reason}";
+        Log::warning('parser.messenger.account_status', ['channel' => $channel, 'reason' => $reason]);
+
+        User::query()->where('role', 'superadmin')->where('status', 'active')->get()->each(function (User $admin) use ($title, $body) {
+            try {
+                $admin->notify(new SystemAlertNotification($title, $body));
+            } catch (Throwable $e) {
+                Log::warning('parser.messenger.alert_failed', ['user' => $admin->id, 'error' => $e->getMessage()]);
+            }
+        });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function resolveRecipient(string $type, string $channel, array $data): ?CampaignRecipient
+    {
+        $inReplyTo = (array) ($data['inReplyTo'] ?? []);
+        $clientRef = (string) ($inReplyTo['clientRef'] ?? '');
+        if ($clientRef !== '' && preg_match('/^cr:(\d+)$/', $clientRef, $m)) {
+            $found = CampaignRecipient::query()->find((int) $m[1]);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        $sentId = (string) ($inReplyTo['sentId'] ?? '');
+        if ($sentId !== '') {
+            $msg = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->first();
+            if ($msg?->campaign_recipient_id !== null) {
+                return CampaignRecipient::query()->find($msg->campaign_recipient_id);
+            }
+        }
+
+        if (! str_ends_with($type, '.received')) {
+            return null;
+        }
+
+        $chatId = $this->chatIdFromInbound($type, $channel, $data, (array) ($data['message'] ?? []));
+        if ($chatId === '') {
+            return null;
+        }
+
+        $latest = OutreachMessage::query()
+            ->where('channel', $channel)
+            ->where('chat_id', $chatId)
+            ->where('direction', 'out')
+            ->latest('id')
+            ->first();
+
+        return $latest?->campaign_recipient_id !== null
+            ? CampaignRecipient::query()->find($latest->campaign_recipient_id)
+            : null;
+    }
+
+    private function channelFromType(string $type): ?string
+    {
+        return match (true) {
+            str_starts_with($type, 'vk.') => 'vk',
+            str_starts_with($type, 'max.') => 'max',
+            str_contains($type, 'message.') => 'telegram',
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $message
+     */
+    private function chatIdFromInbound(string $type, string $channel, array $data, array $message): string
+    {
+        return match ($channel) {
+            'telegram' => (string) (($data['chat']['id'] ?? $message['chatId'] ?? '')),
+            'vk' => (string) ($message['peerId'] ?? ''),
+            'max' => (string) ($message['chatId'] ?? $data['chatId'] ?? ''),
+            default => '',
+        };
+    }
+
+    private function notifyManagers(CampaignRecipient $recipient, string $channel, string $text): void
+    {
+        $recipient->loadMissing('offer.clinic', 'offer.creator');
+        $clinic = $recipient->offer?->clinic?->name ?? 'Клиника';
+        $snippet = Str::limit(trim($text), 200, '…');
+        $label = Campaign::CHANNELS[$channel] ?? $channel;
+        $body = "Клиника {$clinic} ответила на КП в {$label}: {$snippet}";
+        $url = $recipient->offer_id ? route('admin.offers.show', $recipient->offer_id) : route('admin.offers.index');
+
+        if ($recipient->offer?->created_by) {
+            UserNotification::query()->create([
+                'user_id' => $recipient->offer->created_by,
+                'type' => 'offer_messenger_reply',
+                'title' => 'Ответ на КП в мессенджере',
+                'body' => $body,
+                'url' => $url,
+            ]);
+        }
+
+        $email = $this->settings->manager()['email'];
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw("{$body}\n\nКП: {$url}", fn ($m) => $m->to($email)->subject("Ответ на КП: {$clinic}"));
+        }
+    }
+}

@@ -273,6 +273,14 @@ function GroupCard({
                 <>
                     <InstructionBlock text={group.instructions} />
 
+                    {group.key === 'parser' ? (
+                        <p className="text-sm">
+                            <a href="/admin/integrations/messengers" className="link">
+                                Мессенджеры парсера (Telegram, MAX, VK) →
+                            </a>
+                        </p>
+                    ) : null}
+
                     {group.key === 'yandex_metrika' && metrikaGoals ? <MetrikaGoalsSetup goals={metrikaGoals} /> : null}
 
                     {Object.keys(group.hints).length > 0 ? (

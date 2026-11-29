@@ -13,6 +13,7 @@ Artisan::command('inspire', function () {
 Schedule::command('db:backup')->dailyAt('03:30')->withoutOverlapping()->onOneServer();
 Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('parser:poll-tasks')->everyFifteenSeconds()->withoutOverlapping()->onOneServer();
+Schedule::command('parser:poll-messenger-events')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('notifications:appointment-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('notifications:review-requests')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('assistant:reindex-catalog')->dailyAt('04:15')->withoutOverlapping()->onOneServer();

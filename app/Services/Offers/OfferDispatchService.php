@@ -4,6 +4,7 @@ namespace App\Services\Offers;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\Clinic;
 use App\Models\Offer;
 use App\Models\StopListEntry;
 use App\Models\User;
@@ -21,12 +22,15 @@ class OfferDispatchService
     /** Каналы, отправляемые системой; остальные менеджер отправляет сам по готовому тексту. */
     public const AUTO = ['email', 'sms'];
 
-    public const MANUAL = ['whatsapp', 'telegram', 'max', 'phone'];
+    public const MANUAL = ['whatsapp', 'telegram', 'max', 'vk', 'phone'];
+
+    public const MESSENGER = ['telegram', 'max', 'vk'];
 
     public function __construct(
         private readonly CampaignService $campaigns,
         private readonly OfferSettings $settings,
         private readonly SmsSender $sms,
+        private readonly MessengerOfferSender $messenger,
     ) {}
 
     /**
@@ -40,24 +44,29 @@ class OfferDispatchService
         $last = $offer->recipients()->latest('id')->get()->unique('channel')->keyBy('channel');
 
         return collect([...self::AUTO, ...self::MANUAL])->map(function (string $channel) use ($offer, $last): array {
-            $contact = $this->campaigns->contactFor($offer->clinic, $channel);
+            $messenger = in_array($channel, self::MESSENGER, true) && $this->messenger->available($channel);
+            $contact = $messenger ? $this->messengerContact($offer->clinic, $channel) : $this->campaigns->contactFor($offer->clinic, $channel);
+            $noContactReason = $messenger ? 'Нет контакта для отправки' : 'Нет подходящего контакта в карточке.';
             $reason = match (true) {
                 $channel === 'email' && ! $this->emailConfigured() => 'Не настроена почта для КП (Интеграции → Почта для КП).',
                 $channel === 'sms' && ! $this->sms->configured() => 'Не подключён SMS-шлюз (Интеграции → SMS).',
                 in_array($channel, ['email', 'sms', 'whatsapp', 'phone'], true) && $contact === null => 'Нет подходящего контакта в карточке.',
+                $messenger && $contact === null => $noContactReason,
+                ! $messenger && in_array($channel, self::MESSENGER, true) && $contact === null => 'Нет подходящего контакта в карточке.',
                 $contact !== null && StopListEntry::blocks($channel, $contact) => 'Контакт в стоп-листе.',
                 default => null,
             };
             $recipient = $last->get($channel);
+            $mode = in_array($channel, self::AUTO, true) ? 'auto' : ($messenger ? 'messenger' : 'manual');
 
             return [
                 'key' => $channel,
                 'label' => Campaign::CHANNELS[$channel] ?? $channel,
-                'mode' => in_array($channel, self::AUTO, true) ? 'auto' : 'manual',
+                'mode' => $mode,
                 'available' => $reason === null,
                 'reason' => $reason,
                 'contact' => $contact,
-                'link' => $reason === null ? $this->manualLink($offer, $channel, $contact) : null,
+                'link' => $mode === 'manual' && $reason === null ? $this->manualLink($offer, $channel, $contact) : null,
                 'last' => $recipient ? ['status' => $recipient->status, 'at' => $recipient->sent_at?->format('d.m.Y H:i')] : null,
             ];
         })->values()->all();
@@ -73,15 +82,15 @@ class OfferDispatchService
         }
         $info = collect($this->channels($offer))->firstWhere('key', $channel) ?? throw new RuntimeException('Неизвестный канал.');
         $contact = filled($contact) ? $this->normalizeContact($channel, (string) $contact) : $info['contact'];
-        if (! $info['available'] && ! ($contact && $info['reason'] === 'Нет подходящего контакта в карточке.')) {
+        $missingContactReasons = ['Нет подходящего контакта в карточке.', 'Нет контакта для отправки'];
+        if (! $info['available'] && ! ($contact && in_array($info['reason'], $missingContactReasons, true))) {
             throw new RuntimeException((string) $info['reason']);
         }
-        if (($contact === null || $contact === '') && in_array($channel, ['telegram', 'max'], true)) {
-            // Мессенджер без известного контакта: менеджер отправляет сам, учитываем по клинике.
+        if ($info['mode'] !== 'messenger' && ($contact === null || $contact === '') && in_array($channel, ['telegram', 'max'], true)) {
             $contact = 'clinic:'.$offer->clinic_id;
         }
         if ($contact === null || $contact === '') {
-            throw new RuntimeException('Укажите контакт получателя.');
+            throw new RuntimeException('Нет контакта для отправки');
         }
         if (StopListEntry::blocks($channel, $contact)) {
             throw new RuntimeException('Контакт в стоп-листе.');
@@ -104,6 +113,18 @@ class OfferDispatchService
             if ($recipient->status !== 'sent') {
                 throw new RuntimeException('Не удалось отправить: '.($recipient->error ?? 'ошибка провайдера'));
             }
+        } elseif ($info['mode'] === 'messenger') {
+            try {
+                $this->messenger->send($recipient, $by);
+                $recipient->advance('sent');
+                if ($recipient->offer?->status === 'ready') {
+                    $recipient->offer->update(['status' => 'sent']);
+                }
+                $recipient->refresh();
+            } catch (RuntimeException $e) {
+                $recipient->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 1000)]);
+                throw $e;
+            }
         } else {
             $this->campaigns->markManual($recipient, 'sent', $by);
         }
@@ -112,10 +133,30 @@ class OfferDispatchService
         return $recipient;
     }
 
+    private function messengerContact(Clinic $clinic, string $channel): ?string
+    {
+        return match ($channel) {
+            'telegram' => $this->campaigns->contactFor($clinic, 'telegram') ?? $this->clinicMobile($clinic),
+            'max' => $this->messenger->contactForMax($clinic),
+            'vk' => $this->campaigns->contactFor($clinic, 'vk'),
+            default => null,
+        };
+    }
+
+    private function clinicMobile(Clinic $clinic): ?string
+    {
+        if (! filled($clinic->phone)) {
+            return null;
+        }
+        $normalized = RussianPhone::normalize((string) $clinic->phone);
+
+        return RussianPhone::isValid($normalized) && preg_match('/^\+79\d{9}$/', $normalized) === 1 ? $normalized : null;
+    }
+
     /** Контакт, введённый менеджером: телефон приводится к +7XXXXXXXXXX, email проверяется. */
     private function normalizeContact(string $channel, string $value): string
     {
-        if (in_array($channel, ['sms', 'phone', 'whatsapp'], true)) {
+        if (in_array($channel, ['sms', 'phone', 'whatsapp', 'max'], true)) {
             if (! RussianPhone::isValid($value)) {
                 throw new RuntimeException('Укажите российский номер в формате +7 (900) 000-00-00.');
             }

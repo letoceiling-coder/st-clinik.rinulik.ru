@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CampaignRecipient extends Model
 {
@@ -51,7 +52,15 @@ class CampaignRecipient extends Model
             'replied_at' => 'datetime',
             'connected_at' => 'datetime',
             'unsubscribed_at' => 'datetime',
+            'chat_replied_at' => 'datetime',
+            'chat_read_at' => 'datetime',
         ];
+    }
+
+    /** @return HasMany<OutreachMessage, $this> */
+    public function outreachMessages(): HasMany
+    {
+        return $this->hasMany(OutreachMessage::class);
     }
 
     /** Продвигает получателя по воронке; назад статус не откатывается. */

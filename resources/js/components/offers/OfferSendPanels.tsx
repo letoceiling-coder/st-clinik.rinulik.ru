@@ -10,7 +10,7 @@ import { confirmDialog } from '@/lib/dialog';
 export interface DispatchChannel {
     key: string;
     label: string;
-    mode: 'auto' | 'manual';
+    mode: 'auto' | 'manual' | 'messenger';
     available: boolean;
     reason: string | null;
     contact: string | null;
@@ -122,7 +122,7 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
 
     const send = async (channel: DispatchChannel) => {
         const confirmed = await confirmDialog(
-            channel.mode === 'auto'
+            channel.mode === 'auto' || channel.mode === 'messenger'
                 ? { title: `Отправить КП: ${channel.label}?`, confirmLabel: 'Отправить' }
                 : { title: 'Отметить отправку вручную?', message: `Канал: ${channel.label}.`, confirmLabel: 'Отметить' },
         );
@@ -143,14 +143,16 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
             <p className="text-sm text-muted">Email и SMS отправляются автоматически. Для мессенджеров и звонка откроется готовый текст — после отправки отметьте её здесь.</p>
             <div className="offer-dispatch">
                 {channels.map((c) => {
-                    const needsContact = c.reason === 'Нет подходящего контакта в карточке.';
+                    const needsContact = c.reason === 'Нет подходящего контакта в карточке.' || c.reason === 'Нет контакта для отправки';
                     const blocked = !c.available && !needsContact;
 
                     return (
                         <div key={c.key} className={`offer-dispatch__item card${blocked ? ' is-off' : ''}`}>
                             <div className="row row--between">
                                 <b>{c.label}</b>
-                                <Badge tone={c.mode === 'auto' ? 'info' : undefined}>{c.mode === 'auto' ? 'авто' : 'вручную'}</Badge>
+                                <Badge tone={c.mode === 'auto' ? 'info' : c.mode === 'messenger' ? 'success' : undefined}>
+                                    {c.mode === 'auto' ? 'авто' : c.mode === 'messenger' ? 'мессенджер' : 'вручную'}
+                                </Badge>
                             </div>
                             {c.contact ? <span className="text-sm">{c.contact}</span> : null}
                             {c.reason ? <span className="text-xs text-muted">{c.reason}</span> : null}
@@ -163,15 +165,23 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
                                         value={contacts[c.key] ?? ''}
                                         onChange={(e) => setContacts((prev) => ({ ...prev, [c.key]: e.target.value }))}
                                     />
-                                ) : (
+                                ) : c.key === 'max' || c.key === 'sms' ? (
                                     <PhoneField
                                         aria-label={`Номер для канала ${c.label}`}
                                         autoComplete="off"
                                         value={contacts[c.key] ?? ''}
                                         onChange={(e) => setContacts((prev) => ({ ...prev, [c.key]: e.target.value }))}
                                     />
+                                ) : (
+                                    <TextField
+                                        aria-label={`Контакт для канала ${c.label}`}
+                                        placeholder="@ник, t.me, vk.com или телефон"
+                                        value={contacts[c.key] ?? ''}
+                                        onChange={(e) => setContacts((prev) => ({ ...prev, [c.key]: e.target.value }))}
+                                    />
                                 )
                             ) : null}
+                            {c.mode === 'messenger' ? <p className="text-xs text-muted">Ответы придут сюда автоматически.</p> : null}
                             {c.last ? (
                                 <span className="text-xs text-muted">
                                     Последняя: {statuses[c.last.status] ?? c.last.status}
@@ -185,7 +195,7 @@ export function DispatchPanel({ offerId, channels, statuses, disabled }: { offer
                                     </AnchorButton>
                                 ) : null}
                                 <Button size="sm" disabled={disabled || blocked || (needsContact && !(contacts[c.key] ?? '').trim())} loading={busy === c.key} onClick={() => send(c)}>
-                                    {c.mode === 'auto' ? 'Отправить' : 'Отметить отправку'}
+                                    {c.mode === 'auto' ? 'Отправить' : c.mode === 'messenger' ? `Отправить через ${c.label}` : 'Отметить отправку'}
                                 </Button>
                             </div>
                         </div>

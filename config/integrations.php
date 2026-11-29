@@ -321,18 +321,27 @@ MD,
                 'api_key' => ['label' => 'API-ключ (pai_…)', 'type' => 'password', 'secret' => true],
                 'task_cost_limit_usd' => ['label' => 'Лимит стоимости одной задачи, USD', 'type' => 'number', 'secret' => false, 'optional' => true],
                 'daily_budget_usd' => ['label' => 'Суточный бюджет, USD', 'type' => 'number', 'secret' => false, 'optional' => true],
+                'webhook_secret' => [
+                    'label' => 'Секрет вебхука парсера',
+                    'type' => 'password',
+                    'secret' => true,
+                    'optional' => true,
+                    'help' => 'Заполняется автоматически кнопкой «Включить приём ответов» на странице Интеграции → Мессенджеры',
+                ],
             ],
             'config' => [
                 'base_url' => 'services.parser_ai.base_url',
                 'api_key' => 'services.parser_ai.api_key',
                 'task_cost_limit_usd' => 'services.parser_ai.task_cost_limit_usd',
                 'daily_budget_usd' => 'services.parser_ai.daily_budget_usd',
+                'webhook_secret' => 'services.parser_ai.webhook_secret',
             ],
             'instructions' => <<<'MD'
 1. Ключ выдаётся в кабинете parser.rinulik.ru (формат `pai_…`). Если ключ где-то публиковался (переписка, документы) — перевыпустите его.
 2. Лимиты защищают от случайно дорогих задач: задача дороже лимита не будет создана, после исчерпания суточного бюджета новые задачи ставятся на завтра.
 3. **Проверить подключение** вызывает `GET /health` и `GET /api/v1/workers` и показывает, сколько исполнителей онлайн.
 4. Все организации из парсера импортируются только черновиками — публикует их администратор вручную.
+5. Отправка КП в Telegram / MAX / VK и приём ответов — в разделе **Интеграции → Мессенджеры**.
 MD,
         ],
 

@@ -39,6 +39,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\Webhooks\MaxWebhookController;
+use App\Http\Controllers\Webhooks\ParserWebhookController;
 use App\Http\Controllers\Webhooks\VkWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -102,6 +103,7 @@ Route::post('/demo-exit', [OfferController::class, 'leaveDemo'])->name('demo.lea
 
 Route::post('/webhooks/max', MaxWebhookController::class)->name('webhooks.max');
 Route::post('/webhooks/vk', VkWebhookController::class)->middleware('throttle:120,1')->name('webhooks.vk');
+Route::post('/webhooks/parser', ParserWebhookController::class)->middleware('throttle:240,1')->name('webhooks.parser');
 
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/max', [MaxMiniAppController::class, 'home'])->name('max.miniapp');
@@ -414,6 +416,10 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
 
     Route::middleware('perm:admin.integrations')->prefix('integrations')->name('integrations.')->group(function () {
         Route::get('/max-publish', [Admin\MaxPublishController::class, 'index'])->name('max-publish');
+        Route::get('/messengers', [Admin\MessengerIntegrationController::class, 'index'])->name('messengers');
+        Route::post('/messengers/connect-link', [Admin\MessengerIntegrationController::class, 'connectLink'])->middleware('throttle:10,1')->name('messengers.connect');
+        Route::post('/messengers/enable-webhook', [Admin\MessengerIntegrationController::class, 'enableWebhook'])->middleware('throttle:10,1')->name('messengers.webhook');
+        Route::post('/messengers/test-webhook', [Admin\MessengerIntegrationController::class, 'testWebhook'])->middleware('throttle:10,1')->name('messengers.webhook-test');
         Route::get('/', [Admin\IntegrationController::class, 'index'])->name('index');
         Route::put('/{group}', [Admin\IntegrationController::class, 'update'])->name('update');
         Route::post('/{group}/check', [Admin\IntegrationController::class, 'check'])->middleware('throttle:20,1')->name('check');

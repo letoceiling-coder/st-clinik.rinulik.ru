@@ -93,6 +93,7 @@ return [
     'parser_ai' => [
         'base_url' => env('PARSER_AI_BASE_URL', 'https://parser.rinulik.ru'),
         'api_key' => env('PARSER_AI_KEY'),
+        'webhook_secret' => env('PARSER_AI_WEBHOOK_SECRET'),
         'insecure_http' => (bool) env('PARSER_AI_INSECURE_HTTP', false),
         'task_cost_limit_usd' => env('PARSER_AI_TASK_COST_LIMIT_USD'),
         'daily_budget_usd' => env('PARSER_AI_DAILY_BUDGET_USD'),

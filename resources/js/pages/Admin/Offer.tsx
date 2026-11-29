@@ -69,6 +69,15 @@ interface Props {
     recipient_statuses: Record<string, string>;
     channels: Record<string, string>;
     dispatch: DispatchChannel[];
+    outreach_messages: {
+        id: number;
+        direction: string;
+        channel: string;
+        text: string | null;
+        status: string;
+        read_at: string | null;
+        created_at: string | null;
+    }[];
     extra: { text: string; max: number; ai_available: boolean };
 }
 
@@ -144,6 +153,28 @@ export default function AdminOffer(props: Props) {
             <ExtraPanel offerId={offer.id} extra={props.extra} disabled={!offer.available} />
 
             <DispatchPanel offerId={offer.id} channels={props.dispatch} statuses={recipient_statuses} disabled={!offer.available} />
+
+            {props.outreach_messages.length > 0 ? (
+                <Panel title="Переписка">
+                    <ul className="stack text-sm">
+                        {props.outreach_messages.map((m) => (
+                            <li key={m.id} className="card stack">
+                                <div className="row row--between row--wrap">
+                                    <span>
+                                        {m.direction === 'out' ? 'Исходящее' : 'Входящее'} · {channels[m.channel] ?? m.channel}
+                                    </span>
+                                    <span className="text-xs text-muted">{m.created_at ?? '—'}</span>
+                                </div>
+                                <p className="offers-plain">{m.text ?? '—'}</p>
+                                <span className="text-xs text-muted">
+                                    {m.status}
+                                    {m.read_at ? ` · прочитано ${m.read_at}` : ''}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            ) : null}
 
             <ContentPanel offer={offer} />
 

@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Services\Parser;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+
+class ParserMessengerClient
+{
+    private const TRACK_HOURS = 168;
+
+    public function __construct(
+        private readonly string $baseUrl,
+        private readonly ?string $apiKey,
+    ) {}
+
+    public static function fromConfig(): self
+    {
+        return new self(
+            rtrim((string) config('services.parser_ai.base_url'), '/'),
+            config('services.parser_ai.api_key') ?: null,
+        );
+    }
+
+    public function configured(): bool
+    {
+        return $this->baseUrl !== '' && filled($this->apiKey);
+    }
+
+    /** @return array<string, mixed> */
+    public function connections(): array
+    {
+        return $this->request('GET', '/api/v1/connections');
+    }
+
+    /** @return array<string, mixed> */
+    public function telegramStatus(): array
+    {
+        return $this->request('GET', '/api/v1/telegram/status');
+    }
+
+    /** @return array<string, mixed> */
+    public function maxProfiles(): array
+    {
+        return $this->request('GET', '/api/v1/max/profiles');
+    }
+
+    /** @return array<string, mixed> */
+    public function vkProfiles(): array
+    {
+        return $this->request('GET', '/api/v1/vk/profiles');
+    }
+
+    /** @return array<string, mixed> */
+    public function createConnectLink(string $label, int $ttlHours): array
+    {
+        return $this->request('POST', '/api/v1/connect-links', ['label' => $label, 'ttlHours' => $ttlHours]);
+    }
+
+    /** @return array<string, mixed> */
+    public function webhook(): array
+    {
+        return $this->request('GET', '/api/v1/webhook');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function putWebhook(string $url, bool $rotateSecret = false, ?bool $enabled = null, ?array $events = null): array
+    {
+        $body = array_filter([
+            'url' => $url,
+            'rotateSecret' => $rotateSecret ? true : null,
+            'enabled' => $enabled,
+            'events' => $events,
+        ], fn ($v) => $v !== null);
+
+        return $this->request('PUT', '/api/v1/webhook', $body);
+    }
+
+    /** @return array<string, mixed> */
+    public function testWebhook(): array
+    {
+        return $this->request('POST', '/api/v1/webhook/test');
+    }
+
+    /** @return array<string, mixed> */
+    public function sendTelegram(string $to, string $text, string $clientRef): array
+    {
+        return $this->request('POST', '/api/v1/telegram/messages', [
+            'to' => $to,
+            'text' => $text,
+            'trackReplies' => true,
+            'trackHours' => self::TRACK_HOURS,
+            'clientRef' => $clientRef,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function sendMax(string $profileId, string $to, string $text, string $clientRef): array
+    {
+        return $this->request('POST', "/api/v1/max/profiles/{$profileId}/messages", [
+            'to' => $to,
+            'text' => $text,
+            'trackReplies' => true,
+            'trackHours' => self::TRACK_HOURS,
+            'clientRef' => $clientRef,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function sendVkProfile(string $profileId, string $to, string $text, string $clientRef): array
+    {
+        return $this->request('POST', "/api/v1/vk/profiles/{$profileId}/messages", [
+            'to' => $to,
+            'text' => $text,
+            'trackReplies' => true,
+            'trackHours' => self::TRACK_HOURS,
+            'clientRef' => $clientRef,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function events(string $feed, ?int $after = null, int $limit = 100, bool $latest = false): array
+    {
+        $path = match ($feed) {
+            'telegram' => '/api/v1/telegram/events',
+            'vk' => '/api/v1/vk/profile-events',
+            'max' => '/api/v1/max/profile-events',
+            default => throw new \InvalidArgumentException("Unknown feed: {$feed}"),
+        };
+        $query = array_filter([
+            'after' => $after,
+            'limit' => $limit,
+            'latest' => $latest ? 'true' : null,
+        ], fn ($v) => $v !== null);
+
+        return $this->request('GET', $path, null, $query);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $body
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    private function request(string $method, string $path, ?array $body = null, array $query = []): array
+    {
+        $url = $this->baseUrl.$path;
+        // Чтение не должно подвешивать страницы админки; отправка ждёт дольше (загрузка вложений).
+        $pending = $this->http(strtoupper($method) === 'GET' ? 15 : 60);
+        $response = match (strtoupper($method)) {
+            'GET' => $pending->get($url, $query),
+            'POST' => $pending->post($url, $body ?? []),
+            'PUT' => $pending->put($url, $body ?? []),
+            default => throw new \InvalidArgumentException("Unsupported method: {$method}"),
+        };
+
+        if ($response->successful()) {
+            return $response->json() ?? [];
+        }
+
+        $this->throwFromResponse($response);
+    }
+
+    private function throwFromResponse(Response $response): never
+    {
+        $json = $response->json();
+        $error = is_array($json) ? (string) ($json['error'] ?? $response->body()) : $response->body();
+        $code = is_array($json) ? ($json['code'] ?? null) : null;
+        $retryAfter = is_array($json) ? (isset($json['retryAfter']) ? (int) $json['retryAfter'] : null) : null;
+        if ($response->status() === 429 && $retryAfter !== null) {
+            $error = "Лимит аккаунта: повторите через {$retryAfter} с";
+        }
+
+        throw new ParserMessengerException($error ?: 'Ошибка API парсера', is_string($code) ? $code : null, $retryAfter);
+    }
+
+    private function http(int $timeout): PendingRequest
+    {
+        if (! filled($this->apiKey)) {
+            throw new \RuntimeException('API-ключ парсера не задан в центре интеграций.');
+        }
+
+        return Http::acceptJson()
+            ->withToken((string) $this->apiKey)
+            ->connectTimeout(10)
+            ->timeout($timeout);
+    }
+}
