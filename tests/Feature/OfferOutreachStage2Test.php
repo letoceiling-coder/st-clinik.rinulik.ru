@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\City;
 use App\Models\Offer;
 use App\Models\OfferTemplate;
 use App\Models\OfferTemplateVersion;
@@ -182,7 +183,8 @@ class OfferOutreachStage2Test extends TestCase
 
     private function draftOffer(): Offer
     {
-        $parsed = ParsedOrganization::factory()->create();
+        // Как в соседних тестах: импорт требует город из справочника (FoundationSeeder).
+        $parsed = ParsedOrganization::factory()->create(['city_id' => (int) City::query()->where('name', 'Краснодар')->value('id')]);
         $clinic = app(ParsedOrganizationImporter::class)->import($parsed, null, false);
         OrganizationContact::query()->create([
             'clinic_id' => $clinic->id,
