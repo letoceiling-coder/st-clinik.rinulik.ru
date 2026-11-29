@@ -287,22 +287,37 @@ class ContactValidator
     {
         $peer = preg_replace('#^vk\.com/#', '', $normalized) ?? $normalized;
 
+        // /vk/resolve работает только с подключённым сообществом; у нас личный профиль — проверяем через него.
+        $profileId = app(MessengerOfferSender::class)->profileId('vk');
+        if ($profileId === null) {
+            return ['status' => 'unchecked', 'note' => 'Профиль ВКонтакте не подключён'];
+        }
+
+        // Человек: можно ли написать в личку.
+        $person = $this->client->vkPeople($profileId, $peer)['people'][0] ?? null;
+        if (is_array($person)) {
+            return (int) ($person['can_write_private_message'] ?? 0) === 1
+                ? ['status' => 'ok', 'note' => null]
+                : ['status' => 'invalid', 'note' => 'закрыты личные сообщения'];
+        }
+
+        // Сообщество: открыты ли сообщения сообщества (club123/public123 — по числовому id).
+        $groupId = preg_replace('/^(club|public)(\d+)$/', '$2', $peer) ?? $peer;
         try {
-            $response = $this->client->vkResolve($peer);
+            $group = $this->client->vkCall($profileId, 'groups.getById', ['group_id' => $groupId, 'fields' => 'can_message'])['response']['groups'][0] ?? null;
         } catch (ParserMessengerException $e) {
-            if ($e->apiCode === 'NOT_FOUND' || str_contains(strtolower($e->getMessage()), '404')) {
-                return ['status' => 'not_found', 'note' => 'Страница не найдена'];
+            if ($e->apiCode === 'BAD_REQUEST' || $e->apiCode === 'NOT_FOUND') {
+                return ['status' => 'not_found', 'note' => 'страница ВКонтакте не найдена'];
             }
             throw $e;
         }
-
-        foreach (['canWrite', 'canMessage', 'can_write_private_message'] as $key) {
-            if (array_key_exists($key, $response) && $response[$key] === false) {
-                return ['status' => 'invalid', 'note' => 'закрыты личные сообщения'];
-            }
+        if (! is_array($group)) {
+            return ['status' => 'not_found', 'note' => 'страница ВКонтакте не найдена'];
         }
 
-        return ['status' => 'ok', 'note' => null];
+        return (int) ($group['can_message'] ?? 0) === 1
+            ? ['status' => 'ok', 'note' => 'сообщество, сообщения открыты']
+            : ['status' => 'invalid', 'note' => 'у сообщества закрыты сообщения'];
     }
 
     private function shouldSkipRemote(OrganizationContact $contact): bool

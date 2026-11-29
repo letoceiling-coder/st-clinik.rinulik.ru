@@ -103,6 +103,27 @@ class ParserMessengerClient
         return $this->request('GET', '/api/v1/vk/resolve', null, ['peer' => $peer]);
     }
 
+    /**
+     * Открытые поля людей ВКонтакте от имени личного профиля (сообщества не возвращает).
+     *
+     * @return array<string, mixed>
+     */
+    public function vkPeople(string $profileId, string $ids): array
+    {
+        return $this->request('GET', "/api/v1/vk/profiles/{$profileId}/people", null, ['ids' => $ids]);
+    }
+
+    /**
+     * Метод чтения VK API от имени личного профиля, например groups.getById.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    public function vkCall(string $profileId, string $method, array $params): array
+    {
+        return $this->request('POST', "/api/v1/vk/profiles/{$profileId}/call", ['method' => $method, 'params' => $params]);
+    }
+
     /** @return array<string, mixed> */
     public function maxPhone(string $profileId, string $phone): array
     {

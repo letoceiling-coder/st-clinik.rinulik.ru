@@ -90,6 +90,22 @@ class ContactValidatorTest extends TestCase
         $this->assertSame('ok', $result['status']);
     }
 
+    public function test_remote_vk_checks_person_and_community_through_profile(): void
+    {
+        config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'key']);
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['vk' => ['community' => null, 'profiles' => [['id' => 'vp1', 'status' => 'authorized']]]]),
+            'https://parser.test/api/v1/vk/profiles/vp1/people?ids=id100*' => Http::response(['people' => [['id' => 100, 'can_write_private_message' => 1]]]),
+            'https://parser.test/api/v1/vk/profiles/vp1/people?ids=closedclinic*' => Http::response(['people' => []]),
+            'https://parser.test/api/v1/vk/profiles/vp1/call' => Http::response(['response' => ['groups' => [['id' => 5, 'can_message' => 0]]]]),
+        ]);
+        $validator = app(ContactValidator::class);
+
+        $this->assertSame('ok', $validator->checkValue('vk', 'https://vk.ru/id100')['status']);
+        $this->assertSame('invalid', $validator->checkValue('vk', 'https://vk.com/closedclinic')['status']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/v1/vk/resolve'));
+    }
+
     public function test_remote_max_phone_exists(): void
     {
         config(['services.parser_ai.base_url' => 'https://parser.test', 'services.parser_ai.api_key' => 'key']);
