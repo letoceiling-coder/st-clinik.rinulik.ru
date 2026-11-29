@@ -100,14 +100,21 @@ export default function OfferTestSend({
                         label="КП"
                         value={String(form.data.offer_id)}
                         onChange={(e) => form.setData('offer_id', Number(e.target.value))}
-                        options={offers.map((o) => ({ value: String(o.id), label: `#${o.id} ${o.clinic ?? '—'} (${o.status})` }))}
-                    />
-                    <SelectField
-                        label="Канал"
-                        value={form.data.channel}
-                        onChange={(e) => form.setData('channel', e.target.value)}
-                        options={Object.entries(channels).map(([value, label]) => ({ value, label }))}
-                    />
+                    >
+                        {offers.length === 0 ? <option value="">Нет КП — сформируйте КП в карточке клиники</option> : null}
+                        {offers.map((o) => (
+                            <option key={o.id} value={String(o.id)}>
+                                #{o.id} {o.clinic ?? '—'} ({o.status})
+                            </option>
+                        ))}
+                    </SelectField>
+                    <SelectField label="Канал" value={form.data.channel} onChange={(e) => form.setData('channel', e.target.value)}>
+                        {Object.entries(channels).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ))}
+                    </SelectField>
                     <TextField
                         label="Получатель"
                         value={form.data.recipient}
@@ -180,16 +187,20 @@ export default function OfferTestSend({
                 {messages.length === 0 ? (
                     <p className="text-muted text-sm">Пока нет тестовых отправок.</p>
                 ) : (
-                    <Table
-                        columns={['Канал', 'Получатель', 'Текст', 'Статус', 'Время']}
-                        rows={messages.map((m) => [
-                            m.channel,
-                            m.recipient ?? '—',
-                            (m.text ?? '').slice(0, 80),
-                            m.error ? `${m.status}: ${m.error}` : m.status,
-                            m.created_at ?? '—',
-                        ])}
-                    />
+                    <Table headers={['Канал', 'Получатель', 'Текст', 'Статус', 'Время']}>
+                        {messages.map((m) => (
+                            <tr key={m.id}>
+                                <td>
+                                    {m.direction === 'in' ? '← ' : ''}
+                                    {channels[m.channel] ?? m.channel}
+                                </td>
+                                <td>{m.recipient ?? '—'}</td>
+                                <td>{(m.text ?? '').slice(0, 80)}</td>
+                                <td>{m.error ? `${m.status}: ${m.error}` : m.status}</td>
+                                <td>{m.created_at ?? '—'}</td>
+                            </tr>
+                        ))}
+                    </Table>
                 )}
             </Panel>
         </div>

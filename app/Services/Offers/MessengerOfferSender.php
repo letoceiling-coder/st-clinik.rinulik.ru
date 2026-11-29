@@ -230,7 +230,8 @@ class MessengerOfferSender
         if (filled($clinic->phone)) {
             $normalized = RussianPhone::normalize((string) $clinic->phone);
 
-            return RussianPhone::isValid($normalized) ? $normalized : null;
+            // В MAX есть только мобильные номера: городской номер не подставляем.
+            return RussianPhone::isValid($normalized) && preg_match('/^\+79\d{9}$/', $normalized) === 1 ? $normalized : null;
         }
 
         return null;

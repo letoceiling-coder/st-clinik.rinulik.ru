@@ -107,18 +107,19 @@ export default function Messengers({
             </Panel>
 
             <Panel title="Лимиты отправки (кэш)">
-                <Table
-                    columns={['Вид', 'Канал', 'Сегодня', 'Лимит', 'Пауза, с']}
-                    rows={Object.entries(rate_status).flatMap(([kind, channels]) =>
-                        Object.entries(channels ?? {}).map(([ch, r]) => [
-                            kind === 'send' ? 'отправка' : 'проверка номеров',
-                            ch,
-                            String(r.used_today),
-                            String(r.daily),
-                            r.wait > 0 ? String(r.wait) : '—',
-                        ]),
+                <Table headers={['Вид', 'Канал', 'Сегодня', 'Лимит', 'Пауза, с']}>
+                    {Object.entries(rate_status ?? {}).flatMap(([kind, channels]) =>
+                        Object.entries(channels ?? {}).map(([ch, r]) => (
+                            <tr key={`${kind}-${ch}`}>
+                                <td>{kind === 'send' ? 'отправка' : 'проверка номеров'}</td>
+                                <td>{ch}</td>
+                                <td>{r.used_today}</td>
+                                <td>{r.daily}</td>
+                                <td>{r.wait > 0 ? r.wait : '—'}</td>
+                            </tr>
+                        )),
                     )}
-                />
+                </Table>
             </Panel>
 
             <Panel title="Лимиты MAX / VK">

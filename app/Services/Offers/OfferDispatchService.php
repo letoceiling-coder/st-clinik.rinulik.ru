@@ -59,6 +59,13 @@ class OfferDispatchService
                 $contact !== null && StopListEntry::blocks($channel, $contact) => 'Контакт в стоп-листе.',
                 default => null,
             };
+            $check = $contact !== null && in_array($channel, ['telegram', 'max', 'vk', 'email'], true)
+                ? $this->resolveCheck($offer->clinic, $channel, $contact)
+                : null;
+            // Контакт, не прошедший проверку, отправлять нельзя: кнопка становится неактивной, а менеджер может ввести свой.
+            if ($reason === null && ($messenger || $channel === 'email') && in_array($check['status'] ?? null, ['service', 'bot', 'invalid', 'not_found'], true)) {
+                $reason = 'Контакт не прошёл проверку: '.($check['note'] ?? $check['status']).'. Укажите другой.';
+            }
             $recipient = $last->get($channel);
             $mode = in_array($channel, self::AUTO, true) ? 'auto' : ($messenger ? 'messenger' : 'manual');
 
@@ -71,7 +78,7 @@ class OfferDispatchService
                 'contact' => $contact,
                 'link' => $mode === 'manual' && $reason === null ? $this->manualLink($offer, $channel, $contact) : null,
                 'last' => $recipient ? ['status' => $recipient->status, 'at' => $recipient->sent_at?->format('d.m.Y H:i')] : null,
-                'check' => $contact ? $this->resolveCheck($offer->clinic, $channel, $contact) : null,
+                'check' => $check,
                 'rate' => $messenger ? $this->rateGuard->status()['send'][$channel] ?? null : null,
             ];
         })->values()->all();
@@ -86,9 +93,13 @@ class OfferDispatchService
             throw new RuntimeException('КП отозвано или истекло — сформируйте новое.');
         }
         $info = collect($this->channels($offer))->firstWhere('key', $channel) ?? throw new RuntimeException('Неизвестный канал.');
-        $contact = filled($contact) ? $this->normalizeContact($channel, (string) $contact) : $info['contact'];
+        $typed = filled($contact);
+        $contact = $typed ? $this->normalizeContact($channel, (string) $contact) : $info['contact'];
         $missingContactReasons = ['Нет подходящего контакта в карточке.', 'Нет контакта для отправки'];
-        if (! $info['available'] && ! ($contact && in_array($info['reason'], $missingContactReasons, true))) {
+        // Свой контакт менеджера заменяет отсутствующий или не прошедший проверку (он проверяется ниже заново).
+        $replaceable = in_array($info['reason'], $missingContactReasons, true)
+            || ($typed && str_starts_with((string) $info['reason'], 'Контакт не прошёл проверку'));
+        if (! $info['available'] && ! ($contact && $replaceable)) {
             throw new RuntimeException((string) $info['reason']);
         }
         if ($info['mode'] !== 'messenger' && ($contact === null || $contact === '') && in_array($channel, ['telegram', 'max'], true)) {

@@ -216,20 +216,39 @@ export function DispatchPanel({
                     </Button>
                 </div>
             ) : null}
-            {phoneCheckSummary && phoneCheckSummary.length > 0 ? (
-                <Table
-                    columns={['Номер', 'Telegram', 'MAX', 'Примечание']}
-                    rows={phoneCheckSummary.map((r) => [
-                        r.phone,
-                        presenceLabel(r.telegram),
-                        presenceLabel(r.max),
-                        r.note ?? '—',
-                    ])}
-                />
+            {phoneCheckSummary ? (
+                (() => {
+                    // В MAX и Telegram бывают только мобильные номера: городские не показываем и не проверяем.
+                    const mobile = phoneCheckSummary.filter((r) => /^\+79\d{9}$/.test(r.phone));
+                    const skipped = phoneCheckSummary.length - mobile.length;
+
+                    return (
+                        <div className="stack">
+                            {mobile.length > 0 ? (
+                                <Table headers={['Мобильный номер', 'Telegram', 'MAX', 'Примечание']}>
+                                    {mobile.map((r) => (
+                                        <tr key={r.phone}>
+                                            <td>{r.phone}</td>
+                                            <td>{presenceLabel(r.telegram)}</td>
+                                            <td>{presenceLabel(r.max)}</td>
+                                            <td>{r.note ?? '—'}</td>
+                                        </tr>
+                                    ))}
+                                </Table>
+                            ) : (
+                                <p className="text-sm text-muted">У клиники нет мобильных номеров — в MAX и Telegram искать нечего.</p>
+                            )}
+                            {skipped > 0 ? <p className="text-xs text-muted">Городские номера пропущены: {skipped}.</p> : null}
+                        </div>
+                    );
+                })()
             ) : null}
             <div className="offer-dispatch">
                 {channels.map((c) => {
-                    const needsContact = c.reason === 'Нет подходящего контакта в карточке.' || c.reason === 'Нет контакта для отправки';
+                    const needsContact =
+                        c.reason === 'Нет подходящего контакта в карточке.' ||
+                        c.reason === 'Нет контакта для отправки' ||
+                        (c.reason ?? '').startsWith('Контакт не прошёл проверку');
                     const blocked = !c.available && !needsContact;
                     const contactValue = contacts[c.key] ?? c.contact ?? '';
                     const canVerify = VERIFY_CHANNELS.includes(c.key) && contactValue.trim() !== '' && !disabled;
