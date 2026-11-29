@@ -244,6 +244,18 @@ class OfferOutreachStage3Test extends TestCase
             ->where('presentation.size', 2048));
     }
 
+    public function test_staff_visit_does_not_count_as_offer_view(): void
+    {
+        $offer = $this->draftOffer();
+
+        $this->actingAs($this->superadmin())->get($offer->url())->assertOk();
+        $this->assertSame(0, (int) $offer->fresh()->views_count);
+
+        auth()->logout();
+        $this->get($offer->url())->assertOk();
+        $this->assertSame(1, (int) $offer->fresh()->views_count);
+    }
+
     private function superadmin(): User
     {
         $admin = User::factory()->create();

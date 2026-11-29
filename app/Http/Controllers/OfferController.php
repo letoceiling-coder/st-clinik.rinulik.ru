@@ -164,7 +164,11 @@ class OfferController extends Controller
     public function show(string $token, OfferService $offers, OfferRenderer $renderer, OrganizationClaimService $claims, MonetizationSettings $monetization): Response
     {
         $offer = $this->offer($token);
-        $offers->recordView($offer);
+        // Сотрудники проверяют КП сами — их заходы не должны считаться просмотром клиникой.
+        $viewer = auth()->user();
+        if (! ($viewer instanceof User && ($viewer->isSuperadmin() || $viewer->hasPermission('offers.manage')))) {
+            $offers->recordView($offer);
+        }
         $claimPreview = $claims->preview($offer);
 
         $clinic = Clinic::query()->with(['city', 'specialties', 'photos', 'clinicServices.service'])->findOrFail($offer->clinic_id);
