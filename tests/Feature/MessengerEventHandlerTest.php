@@ -10,6 +10,7 @@ use App\Models\OutreachMessage;
 use App\Models\ParsedOrganization;
 use App\Models\ParserEvent;
 use App\Models\StopListEntry;
+use App\Models\User;
 use App\Services\Offers\MessengerEventHandler;
 use App\Services\Offers\OfferService;
 use App\Services\Parser\ParsedOrganizationImporter;
@@ -127,7 +128,7 @@ class MessengerEventHandlerTest extends TestCase
             'name' => 'test',
             'channels' => ['telegram'],
             'status' => 'direct',
-            'created_by' => 1,
+            'created_by' => User::factory()->create()->id,
             'started_at' => now(),
         ]);
 

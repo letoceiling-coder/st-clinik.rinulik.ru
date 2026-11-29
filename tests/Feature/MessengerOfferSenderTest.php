@@ -93,7 +93,7 @@ class MessengerOfferSenderTest extends TestCase
             'name' => 'direct',
             'channels' => [$channel],
             'status' => 'direct',
-            'created_by' => 1,
+            'created_by' => User::factory()->create()->id,
             'started_at' => now(),
         ]);
 
