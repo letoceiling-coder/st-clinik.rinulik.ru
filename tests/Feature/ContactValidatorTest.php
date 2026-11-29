@@ -51,6 +51,18 @@ class ContactValidatorTest extends TestCase
         $this->assertSame('invalid', $result['status']);
     }
 
+    public function test_telegram_phone_link_becomes_phone(): void
+    {
+        $validator = app(ContactValidator::class);
+
+        $mobile = $validator->syntax('telegram', 'https://t.me/89682670367');
+        $this->assertSame('unchecked', $mobile['status']);
+        $this->assertSame('+79682670367', $mobile['normalized']);
+        $this->assertSame('+79027028998', $validator->syntax('telegram', 'https://t.me/7+(902)+702-89-98')['normalized']);
+        $this->assertSame('invalid', $validator->syntax('telegram', 'https://t.me/88612345678')['status']);
+        $this->assertSame('invalid', $validator->syntax('telegram', 'https://t.me/s/clinic_channel')['status']);
+    }
+
     public function test_email_denylist_and_mx(): void
     {
         $service = app(ContactValidator::class)->syntax('email', 'noreply@2gis.ru');

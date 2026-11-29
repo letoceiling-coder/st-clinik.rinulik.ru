@@ -118,6 +118,15 @@ class ContactValidator
             return ['status' => 'invalid', 'note' => 'Пустой контакт', 'normalized' => null];
         }
 
+        // Ссылки вида t.me/79001234567 или t.me/+7(900)123-45-67 — это номер телефона, а не ник.
+        $path = (string) preg_replace('#^(https?://)?(www\.)?(t|telegram)\.me/#i', '', $value);
+        if ($path !== $value && preg_match('/^[\d+()\s-]{10,20}$/', urldecode($path)) === 1) {
+            $value = urldecode($path);
+        }
+        if (preg_match('#^s/#i', $path) === 1) {
+            return ['status' => 'invalid', 'note' => 'ссылка на канал, не личный контакт', 'normalized' => null];
+        }
+
         if (RussianPhone::isValid($value)) {
             $phone = RussianPhone::normalize($value);
 
