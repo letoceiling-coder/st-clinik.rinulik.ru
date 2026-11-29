@@ -22,6 +22,7 @@ class MessengerEventHandler
 
     public function __construct(
         private readonly OfferSettings $settings,
+        private readonly OptOutService $optOut,
     ) {}
 
     public function handle(ParserEvent $event): void
@@ -75,6 +76,7 @@ class MessengerEventHandler
                 'direction' => 'in',
                 'chat_id' => $chatId !== '' ? $chatId : $testOutbound->chat_id,
                 'message_id' => $messageId !== '' ? $messageId : null,
+                'recipient' => $this->inboundSender($channel, $data, $message),
                 'text' => $text,
                 'status' => 'received',
                 'payload' => $data,
@@ -88,6 +90,7 @@ class MessengerEventHandler
         if ($recipient === null) {
             return;
         }
+        $recipient->loadMissing('clinic', 'offer.clinic');
 
         OutreachMessage::query()->create([
             'campaign_recipient_id' => $recipient->id,
@@ -108,12 +111,30 @@ class MessengerEventHandler
         $recipient->chat_reply_count = (int) $recipient->chat_reply_count + 1;
         $recipient->save();
 
-        $this->notifyManagers($recipient, $channel, $text);
+        $clinic = $recipient->clinic ?? $recipient->offer?->clinic;
+        $offer = $recipient->offer;
 
-        if (preg_match('/^\s*(стоп|stop|отписаться)\b/iu', $text) === 1) {
+        if ($clinic !== null && (preg_match('/^\s*(удалите|удалить|уберите)\b/iu', $text) === 1 || preg_match('/удалите\s+(нас|клинику|данные)/iu', $text) === 1)) {
+            $this->optOut->requestDeletion($clinic, 'chat', $offer, $text, null);
+            StopListEntry::add($channel, $recipient->contact, 'unsubscribed', null, 'Запрос на удаление в чате');
+            $recipient->advance('unsubscribed');
+            $this->notifyManagers($recipient, $channel, 'Запрос на удаление: '.$text, 'запрос на удаление');
+
+            return;
+        }
+
+        if (preg_match('/^\s*(стоп|stop|отписаться|не пишите|не беспокойте|не интересно)\b/iu', $text) === 1) {
+            if ($clinic !== null) {
+                $this->optOut->stop($clinic, 'chat', $offer);
+            }
             StopListEntry::add($channel, $recipient->contact, 'unsubscribed', null, 'Ответ «СТОП» в мессенджере');
             $recipient->advance('unsubscribed');
+            $this->notifyManagers($recipient, $channel, $text, 'отказ');
+
+            return;
         }
+
+        $this->notifyManagers($recipient, $channel, $text, 'ответ');
     }
 
     /** @param  array<string, mixed>  $data */
@@ -287,13 +308,29 @@ class MessengerEventHandler
         };
     }
 
-    private function notifyManagers(CampaignRecipient $recipient, string $channel, string $text): void
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $message
+     */
+    private function inboundSender(string $channel, array $data, array $message): ?string
+    {
+        return match ($channel) {
+            'telegram' => filled($message['from']['username'] ?? null)
+                ? '@'.$message['from']['username']
+                : (string) ($data['chat']['title'] ?? $message['from']['phone'] ?? $data['chat']['id'] ?? ''),
+            'vk' => filled($message['fromId'] ?? null) ? 'vk.com/id'.$message['fromId'] : null,
+            'max' => (string) ($message['senderId'] ?? $message['from']['phone'] ?? $message['phone'] ?? ''),
+            default => null,
+        } ?: null;
+    }
+
+    private function notifyManagers(CampaignRecipient $recipient, string $channel, string $text, string $kind = 'ответ'): void
     {
         $recipient->loadMissing('offer.clinic', 'offer.creator');
         $clinic = $recipient->offer?->clinic?->name ?? 'Клиника';
         $snippet = Str::limit(trim($text), 200, '…');
         $label = Campaign::CHANNELS[$channel] ?? $channel;
-        $body = "Клиника {$clinic} ответила на КП в {$label}: {$snippet}";
+        $body = "Клиника {$clinic} ({$kind}) в {$label}: {$snippet}";
         $url = $recipient->offer_id ? route('admin.offers.show', $recipient->offer_id) : route('admin.offers.index');
 
         if ($recipient->offer?->created_by) {

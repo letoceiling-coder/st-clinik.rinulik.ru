@@ -37,20 +37,24 @@ class MessengerOfferSender
         return $meta['profileId'] ?? null;
     }
 
-    public function composeText(Offer $offer, ?string $override = null): string
+    public function composeText(Offer $offer, ?string $override = null, ?string $channel = null): string
     {
         if ($override !== null && trim($override) !== '') {
-            return trim($override);
+            $text = trim($override);
+        } else {
+            $snapshot = (array) $offer->snapshot;
+            $key = in_array($channel, ['telegram', 'max', 'vk'], true) ? $channel : 'messenger';
+            $text = (string) ($snapshot[$key] ?? $snapshot['messenger'] ?? '');
         }
 
-        $text = (string) ($offer->snapshot['messenger'] ?? '');
         $short = $offer->shortUrl();
         if ($short !== '' && ! str_contains($text, $short)) {
             $text .= "\n\n".$short;
         }
-        $text .= "\n\nЕсли не хотите получать такие сообщения, ответьте «СТОП».";
 
-        return $text;
+        $stopUrl = route('offer.stop', ['code' => $offer->short_code]);
+
+        return app(OfferRenderer::class)->withOptOutLine($text, $stopUrl);
     }
 
     public function send(CampaignRecipient $recipient, ?User $by): void
@@ -61,7 +65,7 @@ class MessengerOfferSender
             throw new RuntimeException('КП не найдено.');
         }
 
-        $text = $this->composeText($offer);
+        $text = $this->composeText($offer, null, $recipient->channel);
         $message = $this->sendRaw(
             $recipient->channel,
             (string) $recipient->contact,

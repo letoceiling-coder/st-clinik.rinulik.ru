@@ -9,6 +9,7 @@ class StopListEntry extends Model
 {
     public const REASONS = [
         'unsubscribed' => 'Отписался',
+        'opted_out' => 'Отказ от outreach',
         'complaint' => 'Жалоба',
         'bounced' => 'Адрес не существует',
         'manual' => 'Добавлен вручную',

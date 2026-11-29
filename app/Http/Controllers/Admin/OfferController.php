@@ -21,6 +21,7 @@ use App\Services\Assistant\AssistantBudgetExceeded;
 use App\Services\Audit;
 use App\Services\Offers\CampaignService;
 use App\Services\Offers\ContactValidator;
+use App\Services\Offers\OfferContentLimits;
 use App\Services\Offers\OfferCopywriter;
 use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferRenderer;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Response;
 use RuntimeException;
@@ -295,9 +297,11 @@ class OfferController extends AdminController
         }
     }
 
-    public function customize(Request $request, Offer $offer, OfferService $offers): RedirectResponse
+    public function customize(Request $request, Offer $offer, OfferService $offers, OfferContentLimits $limits): RedirectResponse
     {
-        $data = $request->validate($this->contentRules());
+        $validator = Validator::make($request->all(), $this->contentRules());
+        $validator->after(fn ($v) => $limits->validate($v, $request->all()));
+        $data = $validator->validate();
         $offers->customize($offer, $data, $request->user());
 
         return back()->with('success', 'Текст КП для этой организации сохранён.');
@@ -444,6 +448,10 @@ class OfferController extends AdminController
             'email_body' => ['required', 'string', 'max:20000'],
             'sms_text' => ['required', 'string', 'max:300'],
             'messenger_text' => ['required', 'string', 'max:4000'],
+            'telegram_text' => ['nullable', 'string', 'max:4000'],
+            'max_text' => ['nullable', 'string', 'max:4000'],
+            'vk_text' => ['nullable', 'string', 'max:4000'],
+            'email_preheader' => ['nullable', 'string', 'max:150'],
             'call_script' => ['nullable', 'string', 'max:4000'],
         ];
     }

@@ -20,6 +20,7 @@ use App\Services\Offers\DemoSession;
 use App\Services\Offers\OfferRenderer;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OfferSettings;
+use App\Services\Offers\OptOutService;
 use App\Services\Organization\OrganizationClaimService;
 use App\Services\Seo;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +34,44 @@ use RuntimeException;
 class OfferController extends Controller
 {
     private const PIXEL = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+    public function stopShow(string $code): Response
+    {
+        $offer = $this->offerByCode($code);
+        $clinic = $offer->clinic;
+
+        return $this->page('Offer/Stop', [
+            'code' => $code,
+            'clinic_name' => (string) $clinic->name,
+            'done' => session('stop_done'),
+            'action' => session('stop_action'),
+        ], app(Seo::class)->private('Отказ от сообщений: '.$clinic->name));
+    }
+
+    public function stopSubmit(Request $request, string $code, OptOutService $optOut): RedirectResponse
+    {
+        $request->validate(['action' => ['required', 'in:stop']]);
+        $offer = $this->offerByCode($code);
+        $optOut->stop($offer->clinic, 'link', $offer);
+
+        return redirect()->route('offer.stop', ['code' => $code])
+            ->with(['stop_done' => true, 'stop_action' => 'stop', 'success' => 'Готово: больше не будем писать этой клинике.']);
+    }
+
+    public function deleteSubmit(Request $request, string $code, OptOutService $optOut): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:delete'],
+            'confirm' => ['accepted'],
+            'comment' => ['nullable', 'string', 'max:500'],
+            'reply_contact' => ['nullable', 'string', 'max:190'],
+        ], ['confirm.accepted' => 'Подтвердите, что представляете клинику.']);
+        $offer = $this->offerByCode($code);
+        $optOut->requestDeletion($offer->clinic, 'link', $offer, $data['comment'] ?? null, $data['reply_contact'] ?? null);
+
+        return redirect()->route('offer.stop', ['code' => $code])
+            ->with(['stop_done' => true, 'stop_action' => 'delete', 'success' => 'Запрос принят.']);
+    }
 
     public function short(string $code): RedirectResponse
     {
@@ -239,6 +278,14 @@ class OfferController extends Controller
         $offer = Offer::findByToken($token);
         abort_unless($offer, 404);
         abort_unless($offer->isAvailable(), 410, 'Срок действия предложения истёк. Свяжитесь с менеджером МирКлиник — пришлём актуальное.');
+
+        return $offer;
+    }
+
+    private function offerByCode(string $code): Offer
+    {
+        $offer = Offer::query()->where('short_code', $code)->first();
+        abort_unless($offer, 404);
 
         return $offer;
     }

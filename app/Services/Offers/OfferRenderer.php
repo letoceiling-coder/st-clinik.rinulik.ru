@@ -41,6 +41,7 @@ class OfferRenderer
         '{about_link}' => 'Ссылка «О сервисе для клиник»',
         '{demo_link}' => 'Ссылка на демо-кабинет',
         '{offer_link}' => 'Ссылка на страницу КП',
+        '{stop_link}' => 'Ссылка: отказ и удаление клиники из каталога',
         '{manager.name}' => 'Имя менеджера',
         '{manager.phone}' => 'Телефон менеджера',
         '{unsubscribe_link}' => 'Ссылка для отписки',
@@ -61,7 +62,7 @@ class OfferRenderer
     /**
      * @param  array<string, string|null>  $content  поля версии шаблона
      * @param  array<string, string>  $links  offer_link, demo_link, unsubscribe_link
-     * @return array{web_title: string, web_html: string, email_subject: string, email_html: string, email_text: string, sms: string, messenger: string, call_script: string|null}
+     * @return array{web_title: string, web_html: string, email_subject: string, email_html: string, email_text: string, email_preheader: string, sms: string, messenger: string, telegram: string, max: string, vk: string, call_script: string|null}
      */
     public function render(array $content, Clinic $clinic, array $links): array
     {
@@ -86,16 +87,98 @@ class OfferRenderer
             $emailText .= "\n\nНе хотите получать предложения — отпишитесь: ".$links['unsubscribe_link'];
         }
 
+        $messengerPlain = $this->toPlain($fill($content['messenger_text'] ?? ''));
+        $channelPlain = fn (string $key) => $this->toPlain($fill(filled($content[$key] ?? null) ? $content[$key] : ($content['messenger_text'] ?? '')));
+
         return [
             'web_title' => $fill($content['web_title'] ?? ''),
             'web_html' => $this->toHtml($fill($content['web_body'] ?? '')),
             'email_subject' => Str::limit($fill($content['email_subject'] ?? ''), 150, ''),
             'email_html' => $this->toHtml($emailText),
             'email_text' => $this->toPlain($emailText),
+            'email_preheader' => Str::limit($this->toPlain($fill($content['email_preheader'] ?? '')), 150, ''),
             'sms' => $this->sms($fill($content['sms_text'] ?? '')),
-            'messenger' => $this->toPlain($fill($content['messenger_text'] ?? '')),
+            'messenger' => $messengerPlain,
+            'telegram' => $channelPlain('telegram_text'),
+            'max' => $channelPlain('max_text'),
+            'vk' => $channelPlain('vk_text'),
             'call_script' => filled($content['call_script'] ?? null) ? $this->toPlain($fill($content['call_script'])) : null,
         ];
+    }
+
+    public function worstCaseLength(string $text, string $channel): int
+    {
+        $links = $this->worstCaseLinks();
+        $vars = $this->worstCaseVariables($links);
+        $body = strtr($text, $vars);
+        $body = $this->toPlain($body);
+        $body = $this->withOptOutLine($body, $links['stop_link']);
+
+        return mb_strlen($body);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function worstCaseLinks(): array
+    {
+        return [
+            'offer_link' => url('/o/XXXXXXXXXX'),
+            'demo_link' => url('/o/XXXXXXXXXX/demo'),
+            'stop_link' => url('/o/XXXXXXXXXX/stop'),
+            'unsubscribe_link' => url('/unsubscribe/sample'),
+            'preview_link' => url('/o/XXXXXXXXXX/preview'),
+            'extra' => '',
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $links
+     * @return array<string, string>
+     */
+    public function worstCaseVariables(array $links): array
+    {
+        return [
+            '{org.name}' => str_repeat('А', 120),
+            '{city}' => str_repeat('Г', 40),
+            '{city.in}' => 'в '.str_repeat('Г', 36),
+            '{org.rating}' => '5,0',
+            '{org.reviews}' => '999',
+            '{competitors_in_city}' => '500',
+            '{platform.clinics_in_city}' => '120',
+            '{platform.visitors_in_city}' => '1 000 000',
+            '{org.address}' => str_repeat('У', 80),
+            '{org.phone}' => '+79000000000',
+            '{org.hours}' => '09:00–21:00',
+            '{org.categories}' => 'Стоматология',
+            '{org.services_count}' => '50',
+            '{org.photos_count}' => '12',
+            '{tariffs}' => 'Тариф',
+            '{promotions}' => 'Акция',
+            '{trial_days}' => '14',
+            '{extra}' => '',
+            '{preview_link}' => $links['preview_link'],
+            '{about_link}' => url('/for-clinics'),
+            '{demo_link}' => $links['demo_link'],
+            '{offer_link}' => $links['offer_link'],
+            '{stop_link}' => $links['stop_link'],
+            '{manager.name}' => 'Менеджер',
+            '{manager.phone}' => '+79000000001',
+            '{unsubscribe_link}' => $links['unsubscribe_link'],
+        ];
+    }
+
+    public function withOptOutLine(string $text, string $stopUrl): string
+    {
+        $line = str_replace('{stop_link}', $stopUrl, (string) config('outreach.opt_out_line'));
+        if ($text === '') {
+            return $line;
+        }
+        if (str_contains($text, $stopUrl) || str_contains($text, 'СТОП')) {
+            return $text;
+        }
+
+        return rtrim($text)."\n\n".$line;
     }
 
     /**
@@ -133,6 +216,7 @@ class OfferRenderer
             '{about_link}' => route('alias.for-clinics'),
             '{demo_link}' => $links['demo_link'] ?? '',
             '{offer_link}' => $links['offer_link'] ?? '',
+            '{stop_link}' => $links['stop_link'] ?? '',
             '{manager.name}' => $manager['name'],
             '{manager.phone}' => $manager['phone'],
             '{unsubscribe_link}' => $links['unsubscribe_link'] ?? '',

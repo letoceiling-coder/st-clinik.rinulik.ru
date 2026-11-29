@@ -5,9 +5,11 @@ namespace App\Services\Parser;
 use App\Models\City;
 use App\Models\Clinic;
 use App\Models\OrganizationContact;
+use App\Models\OutreachSuppression;
 use App\Models\ParsedOrganization;
 use App\Models\ParserTask;
 use App\Models\Region;
+use App\Rules\RussianPhone;
 use App\Services\Offers\ContactValidator;
 use App\Support\Text;
 use Illuminate\Support\Collection;
@@ -48,6 +50,19 @@ class ParsedOrganizationStore
                 $stats['skipped']++;
 
                 continue;
+            }
+            if (OutreachSuppression::blocks('yandex_id', $data['external_id'])) {
+                $stats['skipped']++;
+
+                continue;
+            }
+            $phones = is_array($data['phones'] ?? null) ? $data['phones'] : [];
+            foreach ($phones as $phone) {
+                if (is_string($phone) && RussianPhone::isValid($phone) && OutreachSuppression::blocks('phone', RussianPhone::normalize($phone))) {
+                    $stats['skipped']++;
+
+                    continue 2;
+                }
             }
             $stats['found']++;
 

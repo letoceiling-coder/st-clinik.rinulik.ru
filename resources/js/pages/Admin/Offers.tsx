@@ -102,6 +102,9 @@ export default function AdminOffers(props: Props) {
                         <LinkButton href="/admin/offers/test-send" variant="outline" icon="mail">
                             Тест отправки
                         </LinkButton>
+                        <LinkButton href="/admin/offers/deletions" variant="outline" icon="x-circle">
+                            Отказы и удаления
+                        </LinkButton>
                         <LinkButton href="/admin/offers/templates/create" icon="plus">
                             Новый шаблон
                         </LinkButton>

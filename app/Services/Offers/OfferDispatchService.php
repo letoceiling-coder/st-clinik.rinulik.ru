@@ -44,6 +44,20 @@ class OfferDispatchService
     public function channels(Offer $offer): array
     {
         $offer->loadMissing('clinic');
+        if ($offer->clinic?->outreach_opt_out_at !== null) {
+            return collect([...self::AUTO, ...self::MANUAL])->map(fn (string $channel) => [
+                'key' => $channel,
+                'label' => Campaign::CHANNELS[$channel] ?? $channel,
+                'mode' => in_array($channel, self::AUTO, true) ? 'auto' : (in_array($channel, self::MESSENGER, true) ? 'messenger' : 'manual'),
+                'available' => false,
+                'reason' => 'Клиника отказалась от сообщений',
+                'contact' => null,
+                'link' => null,
+                'last' => null,
+                'check' => null,
+                'rate' => null,
+            ])->values()->all();
+        }
         $last = $offer->recipients()->latest('id')->get()->unique('channel')->keyBy('channel');
 
         return collect([...self::AUTO, ...self::MANUAL])->map(function (string $channel) use ($offer, $last): array {
@@ -89,6 +103,10 @@ class OfferDispatchService
      */
     public function send(Offer $offer, string $channel, User $by, ?string $contact = null): CampaignRecipient
     {
+        $offer->loadMissing('clinic');
+        if ($offer->clinic?->outreach_opt_out_at !== null) {
+            throw new RuntimeException('Клиника отказалась от сообщений.');
+        }
         if (! $offer->isAvailable()) {
             throw new RuntimeException('КП отозвано или истекло — сформируйте новое.');
         }
@@ -221,7 +239,7 @@ class OfferDispatchService
     /** Готовая ссылка для ручной отправки: мессенджер откроется с подставленным текстом. */
     private function manualLink(Offer $offer, string $channel, ?string $contact): ?string
     {
-        $text = (string) ($offer->snapshot['messenger'] ?? '');
+        $text = (string) ($offer->snapshot['messenger'] ?? $offer->snapshot['telegram'] ?? '');
         $digits = preg_replace('/\D+/', '', (string) $contact) ?? '';
 
         return match ($channel) {

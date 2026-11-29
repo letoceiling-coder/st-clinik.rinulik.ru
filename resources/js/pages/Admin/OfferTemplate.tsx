@@ -5,9 +5,20 @@ import { Button, LinkButton } from '@/components/ui/Button';
 import { Check, PhoneField, SelectField, TextArea, TextField } from '@/components/ui/Fields';
 import { Alert, Tabs } from '@/components/ui/Misc';
 
-type Field = 'web_title' | 'web_body' | 'email_subject' | 'email_body' | 'sms_text' | 'messenger_text' | 'call_script';
+type Field =
+    | 'web_title'
+    | 'web_body'
+    | 'email_subject'
+    | 'email_body'
+    | 'email_preheader'
+    | 'sms_text'
+    | 'messenger_text'
+    | 'telegram_text'
+    | 'max_text'
+    | 'vk_text'
+    | 'call_script';
 type Content = Record<Field, string>;
-type PreviewTab = 'web' | 'email' | 'sms' | 'messenger' | 'call';
+type PreviewTab = 'web' | 'email' | 'sms' | 'messenger' | 'telegram' | 'max' | 'vk' | 'call';
 
 interface Rendered {
     web_title: string;
@@ -17,6 +28,10 @@ interface Rendered {
     email_text: string;
     sms: string;
     messenger: string;
+    telegram: string;
+    max: string;
+    vk: string;
+    email_preheader: string;
     call_script: string | null;
     sms_segments: number;
     sms_length: number;
@@ -35,6 +50,9 @@ interface Props {
     variables: Record<string, string>;
     sample_clinics: { id: number; name: string }[];
     sms_limit: number;
+    limits: Record<string, number>;
+    messenger_reserve: Record<string, number>;
+    messenger_defaults: Record<string, string>;
 }
 
 const FIELDS: { key: Field; label: string; rows?: number; hint?: string }[] = [
@@ -47,11 +65,34 @@ const FIELDS: { key: Field; label: string; rows?: number; hint?: string }[] = [
     { key: 'call_script', label: 'Скрипт звонка (необязательно)', rows: 5 },
 ];
 
-const contentOf = (source: Props['template'], defaults: Content): Content =>
-    Object.fromEntries(FIELDS.map(({ key }) => [key, source?.content?.[key] ?? (source ? '' : defaults[key])])) as Content;
+const EXTRA_FIELDS: Field[] = ['email_preheader', 'telegram_text', 'max_text', 'vk_text'];
+const ALL_FIELDS: Field[] = [...FIELDS.map((f) => f.key), ...EXTRA_FIELDS];
 
-export default function AdminOfferTemplate({ template, defaults, variables, sample_clinics, sms_limit }: Props) {
-    const form = useForm({ name: template?.name ?? '', is_active: template?.is_active ?? true, ...contentOf(template, defaults) });
+const contentOf = (source: Props['template'], defaults: Content, messenger_defaults: Record<string, string>): Content =>
+    Object.fromEntries(
+        ALL_FIELDS.map((key) => [
+            key,
+            source?.content?.[key] ?? (source ? '' : defaults[key] ?? messenger_defaults[key.replace('_text', '')] ?? ''),
+        ]),
+    ) as Content;
+
+const MESSENGER_FIELDS: { key: 'telegram_text' | 'max_text' | 'vk_text'; label: string; limitKey: string }[] = [
+    { key: 'telegram_text', label: 'Telegram', limitKey: 'telegram' },
+    { key: 'max_text', label: 'MAX', limitKey: 'max' },
+    { key: 'vk_text', label: 'ВКонтакте', limitKey: 'vk' },
+];
+
+export default function AdminOfferTemplate({
+    template,
+    defaults,
+    variables,
+    sample_clinics,
+    sms_limit,
+    limits,
+    messenger_reserve,
+    messenger_defaults,
+}: Props) {
+    const form = useForm({ name: template?.name ?? '', is_active: template?.is_active ?? true, ...contentOf(template, defaults, messenger_defaults) });
     const [focused, setFocused] = useState<Field>('web_body');
     const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
     const [clinicId, setClinicId] = useState<number | ''>(sample_clinics[0]?.id ?? '');
@@ -59,7 +100,7 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
     const preview = useHttp<Content & { clinic_id: number | '' }, Rendered>({ ...contentOf(template, defaults), clinic_id: '' });
     const test = useForm({ channel: 'email', phone: '' });
 
-    const content = Object.fromEntries(FIELDS.map(({ key }) => [key, form.data[key]])) as Content;
+    const content = Object.fromEntries(ALL_FIELDS.map((key) => [key, form.data[key]])) as Content;
     const contentKey = JSON.stringify(content);
 
     useEffect(() => {
@@ -106,7 +147,7 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
         setUsingRecommended(true);
     };
     const restoreOwn = () => {
-        form.setData((data) => ({ ...data, ...contentOf(template, defaults) }));
+        form.setData((data) => ({ ...data, ...contentOf(template, defaults, messenger_defaults) }));
         setUsingRecommended(false);
     };
 
@@ -170,6 +211,14 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
 
                     <Panel title="Текст по каналам">
                         <div className="stack">
+                            <TextField
+                                label="Прехедер письма"
+                                hint="Короткая строка в списке писем (до 150 знаков)"
+                                value={form.data.email_preheader}
+                                error={form.errors.email_preheader}
+                                onChange={(e) => form.setData('email_preheader', e.target.value)}
+                                onFocus={() => setFocused('email_preheader')}
+                            />
                             {FIELDS.map(({ key, label, rows, hint }) => {
                                 const common = {
                                     label,
@@ -182,6 +231,40 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
                                     <TextArea key={key} {...common} rows={rows} ref={(el) => void (refs.current[key] = el)} onChange={(e) => form.setData(key, e.target.value)} />
                                 ) : (
                                     <TextField key={key} {...common} ref={(el) => void (refs.current[key] = el)} onChange={(e) => form.setData(key, e.target.value)} />
+                                );
+                            })}
+                        </div>
+                    </Panel>
+
+                    <Panel title="Мессенджеры">
+                        <div className="stack">
+                            {MESSENGER_FIELDS.map(({ key, label, limitKey }) => {
+                                const limit = limits[limitKey] ?? 4096;
+                                const reserve = messenger_reserve[key] ?? 0;
+                                const len = form.data[key].length + reserve;
+                                return (
+                                    <div key={key} className="stack">
+                                        <TextArea
+                                            label={label}
+                                            hint="Пусто — используется общий текст мессенджера"
+                                            rows={6}
+                                            value={form.data[key]}
+                                            error={form.errors[key]}
+                                            onFocus={() => setFocused(key)}
+                                            onChange={(e) => form.setData(key, e.target.value)}
+                                        />
+                                        <p className={`text-xs${len > limit ? ' offers-warn' : ' text-muted'}`}>
+                                            {len} / {limit}
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => form.setData(key, messenger_defaults[key === 'telegram_text' ? 'telegram' : key === 'max_text' ? 'max' : 'vk'] ?? '')}
+                                        >
+                                            Вставить рекомендуемый текст
+                                        </Button>
+                                    </div>
                                 );
                             })}
                         </div>
@@ -239,7 +322,10 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
                                     { key: 'web', label: 'Страница' },
                                     { key: 'email', label: 'Email' },
                                     { key: 'sms', label: 'SMS' },
-                                    { key: 'messenger', label: 'Чаты' },
+                                    { key: 'messenger', label: 'Общий чат' },
+                                    { key: 'telegram', label: 'Telegram' },
+                                    { key: 'max', label: 'MAX' },
+                                    { key: 'vk', label: 'ВКонтакте' },
                                     { key: 'call', label: 'Звонок' },
                                 ]}
                             />
@@ -264,8 +350,13 @@ export default function AdminOfferTemplate({ template, defaults, variables, samp
                                         {rendered.sms_length} знаков · {rendered.sms_segments} SMS{rendered.sms_segments > sms_limit ? ` — больше ${sms_limit}, сократите текст` : ''}
                                     </p>
                                 </div>
+                            ) : ['telegram', 'max', 'vk', 'messenger'].includes(tab) ? (
+                                <pre className="offers-messenger-bubble">
+                                    {(tab === 'messenger' ? rendered.messenger : tab === 'telegram' ? rendered.telegram : tab === 'max' ? rendered.max : rendered.vk) ||
+                                        'Текст не задан.'}
+                                </pre>
                             ) : (
-                                <pre className="offers-plain">{(tab === 'messenger' ? rendered.messenger : rendered.call_script) || 'Текст не задан.'}</pre>
+                                <pre className="offers-plain">{rendered.call_script || 'Текст не задан.'}</pre>
                             )}
                             <p className="text-xs text-muted">Ссылки в предпросмотре условные. В тестовом письме и SMS они настоящие — рабочее КП выбранной клиники.</p>
                         </div>

@@ -46,7 +46,7 @@ export default function OfferTestSend({
     });
     const [preview, setPreview] = useState<{
         text: { body?: string; subject?: string; count: number; limit: number; over_limit?: boolean; html_kb?: number };
-        check: { status: string; note: string | null };
+        check: { status: string; note: string | null; normalized?: string };
         presence?: { exists: boolean | null; note: string | null } | null;
     } | null>(null);
     const [previewError, setPreviewError] = useState<string | null>(null);
@@ -152,8 +152,15 @@ export default function OfferTestSend({
                             {preview.text.html_kb != null ? ` · HTML: ${preview.text.html_kb} КБ (лимит ${preview.text.limit} КБ)` : ` из ${limit}`}
                         </p>
                         <p className="text-sm">
-                            Контакт:{' '}
-                            <Badge title={preview.check.note ?? undefined}>{check_labels[preview.check.status] ?? preview.check.status}</Badge>
+                            Контакт: {preview.check.normalized ?? '—'}
+                            {preview.check.note ? (
+                                <>
+                                    {' '}
+                                    <Badge tone={preview.check.status === 'ok' ? 'success' : 'warning'}>
+                                        <span title={preview.check.note}>{preview.check.note}</span>
+                                    </Badge>
+                                </>
+                            ) : null}
                         </p>
                         {preview.presence ? (
                             <p className="text-sm text-muted" title={preview.presence.note ?? undefined}>

@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
 use App\Models\OrganizationContact;
+use App\Models\OutreachSuppression;
 use App\Models\ParsedOrganization;
 use App\Models\StopListEntry;
 use App\Models\User;
@@ -85,6 +86,11 @@ class CampaignService
         $this->candidates((array) $campaign->filters)->with('city:id,name')->orderBy('id')
             ->chunkById(100, function ($clinics) use ($campaign, $by, $rules, &$seen, &$result): void {
                 foreach ($clinics as $clinic) {
+                    if ($clinic->outreach_opt_out_at !== null) {
+                        $result['skipped']++;
+
+                        continue;
+                    }
                     try {
                         $offer = $this->offers->createFor($clinic, $campaign->template, $by);
                     } catch (RuntimeException $e) {
@@ -264,12 +270,18 @@ class CampaignService
         $url = $this->unsubscribeUrl($recipient);
         $link = '<a href="'.e($url).'">'.e($url).'</a>';
 
+        $stopUrl = filled($recipient->offer?->short_code)
+            ? route('offer.stop', ['code' => $recipient->offer->short_code])
+            : url('/o/stop');
+
         return new OfferMail(
             subjectLine: (string) ($snapshot['email_subject'] ?? ''),
             bodyHtml: str_replace('{unsubscribe_link}', $link, (string) ($snapshot['email_html'] ?? '')),
             bodyText: str_replace('{unsubscribe_link}', $url, (string) ($snapshot['email_text'] ?? '')),
             unsubscribeUrl: $url,
             pixelUrl: $withPixel ? $this->pixelUrl($recipient) : null,
+            preheader: (string) ($snapshot['email_preheader'] ?? ''),
+            stopUrl: $stopUrl,
         );
     }
 
@@ -310,7 +322,7 @@ class CampaignService
                     'phone' => strlen($value) >= 11,
                     default => $value !== '',
                 };
-                if ($valid) {
+                if ($valid && ! $this->suppressed($channel, $value)) {
                     return $value;
                 }
             }
@@ -318,11 +330,26 @@ class CampaignService
 
         if (in_array($channel, ['phone', 'sms', 'whatsapp'], true) && filled($clinic->phone)) {
             $value = StopListEntry::normalize($channel, (string) $clinic->phone);
-
-            return $channel === 'phone' || preg_match('/^\+79\d{9}$/', $value) === 1 ? $value : null;
+            if (($channel === 'phone' || preg_match('/^\+79\d{9}$/', $value) === 1) && ! $this->suppressed($channel, $value)) {
+                return $value;
+            }
         }
 
         return null;
+    }
+
+    private function suppressed(string $channel, string $value): bool
+    {
+        $kind = match ($channel) {
+            'email' => 'email',
+            'telegram' => 'telegram',
+            'vk' => 'vk',
+            'max' => 'max',
+            'sms', 'phone', 'whatsapp' => 'phone',
+            default => null,
+        };
+
+        return $kind !== null && OutreachSuppression::blocks($kind, $value);
     }
 
     private function recentlyContacted(string $channel, string $contact, int $days): bool

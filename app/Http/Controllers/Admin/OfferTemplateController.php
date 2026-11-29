@@ -9,14 +9,17 @@ use App\Models\OfferTemplate;
 use App\Models\OfferTemplateVersion;
 use App\Rules\RussianPhone;
 use App\Services\Audit;
+use App\Services\Offers\OfferContentLimits;
 use App\Services\Offers\OfferRenderer;
 use App\Services\Offers\OfferService;
+use App\Services\Offers\OfferTemplateDefaults;
 use App\Services\Offers\SmsSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 use Inertia\Response;
 use RuntimeException;
 use Throwable;
@@ -36,7 +39,7 @@ class OfferTemplateController extends AdminController
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'is_active' => ['boolean']] + OfferController::contentRules());
+        $data = $this->validatedContent($request);
 
         $template = DB::transaction(function () use ($data, $request): OfferTemplate {
             $template = OfferTemplate::create([
@@ -53,7 +56,7 @@ class OfferTemplateController extends AdminController
 
     public function update(Request $request, OfferTemplate $template): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'is_active' => ['boolean']] + OfferController::contentRules());
+        $data = $this->validatedContent($request);
         $latest = $template->latestVersion;
         $changed = $latest === null || $latest->only(OfferTemplateVersion::CONTENT_FIELDS) != $this->content($data);
 
@@ -105,6 +108,8 @@ class OfferTemplateController extends AdminController
                     bodyHtml: str_replace('{unsubscribe_link}', $sample, $rendered['email_html']),
                     bodyText: str_replace('{unsubscribe_link}', $sample, $rendered['email_text']),
                     unsubscribeUrl: $sample,
+                    preheader: (string) ($rendered['email_preheader'] ?? ''),
+                    stopUrl: $offers->links($offer)['stop_link'],
                 ));
                 $message = "Тестовое письмо отправлено на {$request->user()->email}. Ссылки в нём рабочие — это КП клиники «{$clinic->name}».";
             } else {
@@ -167,7 +172,19 @@ class OfferTemplateController extends AdminController
                 ->concat(Clinic::query()->where('status', 'published')->orderByDesc('rating')->limit(10)->get(['id', 'name']))
                 ->map(fn (Clinic $c) => ['id' => $c->id, 'name' => $c->name])->values(),
             'sms_limit' => OfferRenderer::SMS_MAX_SEGMENTS,
+            'limits' => config('outreach.limits'),
+            'messenger_reserve' => OfferContentLimits::messengerReserve(),
+            'messenger_defaults' => OfferTemplateDefaults::messengerDefaults(),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedContent(Request $request): array
+    {
+        $validator = Validator::make($request->all(), ['name' => ['required', 'string', 'max:120'], 'is_active' => ['boolean']] + OfferController::contentRules());
+        $validator->after(fn ($v) => app(OfferContentLimits::class)->validate($v, $request->all()));
+
+        return $validator->validate();
     }
 
     /** @return array<string, list<string>> */
@@ -192,6 +209,7 @@ class OfferTemplateController extends AdminController
             'offer_link' => url('/o/XXXXXXXXXX'),
             'demo_link' => url('/o/XXXXXXXXXX/demo'),
             'unsubscribe_link' => '{unsubscribe_link}',
+            'stop_link' => url('/o/XXXXXXXXXX/stop'),
         ];
     }
 

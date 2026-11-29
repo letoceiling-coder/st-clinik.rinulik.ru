@@ -24,3 +24,4 @@ Schedule::command('system:health-check')->everyTenMinutes()->withoutOverlapping(
 // Смена домена или токена: webhook бота MAX переустанавливается сам (без изменений запросов к MAX нет).
 Schedule::command('max:sync-webhook')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('subscriptions:process')->dailyAt('09:00')->withoutOverlapping()->onOneServer();
+Schedule::command('outreach:process-deletions')->dailyAt('04:40')->withoutOverlapping()->onOneServer();

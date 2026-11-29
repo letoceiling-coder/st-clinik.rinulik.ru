@@ -80,6 +80,11 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/o/{code}', [OfferController::class, 'short'])->where('code', '[A-Za-z0-9]{10}')->name('offer.short');
     Route::get('/o/{code}/demo', [OfferController::class, 'shortDemo'])->where('code', '[A-Za-z0-9]{10}')->name('offer.demo');
     Route::get('/o/{code}/preview', [OfferController::class, 'preview'])->where('code', '[A-Za-z0-9]{10}')->name('offer.preview');
+    Route::middleware('throttle:20,1')->group(function () {
+        Route::get('/o/{code}/stop', [OfferController::class, 'stopShow'])->where('code', '[A-Za-z0-9]{10}')->name('offer.stop');
+        Route::post('/o/{code}/stop', [OfferController::class, 'stopSubmit'])->where('code', '[A-Za-z0-9]{10}')->name('offer.stop.submit');
+        Route::post('/o/{code}/delete', [OfferController::class, 'deleteSubmit'])->where('code', '[A-Za-z0-9]{10}')->name('offer.delete.submit');
+    });
     Route::get('/o/p/{recipient}', [OfferController::class, 'pixel'])->whereNumber('recipient')->name('offers.pixel');
     Route::get('/offer/{token}', [OfferController::class, 'show'])->where('token', '[A-Za-z0-9_-]{40,64}')->name('offer.show');
     Route::get('/demo/{token}', [OfferController::class, 'demo'])->where('token', '[A-Za-z0-9_-]{40,64}')->name('demo.open');
@@ -462,6 +467,9 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
             Route::get('/templates/{template}', [Admin\OfferTemplateController::class, 'edit'])->name('templates.edit');
             Route::put('/templates/{template}', [Admin\OfferTemplateController::class, 'update'])->name('templates.update');
 
+            Route::get('/deletions', [Admin\DeletionRequestController::class, 'index'])->name('deletions.index');
+            Route::post('/deletions/{deletionRequest}/execute', [Admin\DeletionRequestController::class, 'execute'])->whereNumber('deletionRequest')->middleware('throttle:10,1')->name('deletions.execute');
+            Route::post('/deletions/{deletionRequest}/reject', [Admin\DeletionRequestController::class, 'reject'])->whereNumber('deletionRequest')->middleware('throttle:10,1')->name('deletions.reject');
             Route::get('/test-send', [Admin\OfferTestSendController::class, 'index'])->name('test-send');
             Route::post('/test-send/preview', [Admin\OfferTestSendController::class, 'preview'])->middleware('throttle:60,1')->name('test-send.preview');
             Route::post('/test-send', [Admin\OfferTestSendController::class, 'send'])->middleware('throttle:10,1')->name('test-send.send');

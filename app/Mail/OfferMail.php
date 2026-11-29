@@ -21,6 +21,8 @@ class OfferMail extends Mailable
         public string $bodyText,
         public string $unsubscribeUrl,
         public ?string $pixelUrl = null,
+        public ?string $preheader = null,
+        public ?string $stopUrl = null,
     ) {}
 
     public function envelope(): Envelope

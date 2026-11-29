@@ -7,7 +7,7 @@ return [
         'vk' => 4096,
         'max' => 4000,
         'email_subject_recommended' => 60,
-        'email_preheader' => 100,
+        'email_preheader' => 150,
         'email_html_kb' => 90,
     ],
     'service_contacts' => [
@@ -57,6 +57,8 @@ return [
             ],
         ],
     ],
+    'opt_out_line' => 'Не актуально? Ответьте «СТОП» — больше не напишем. Удалить клинику из каталога: {stop_link}',
+    'deletion_grace_days' => 3,
     'recheck_days' => 30,
     'rate_limits' => [
         'send' => [

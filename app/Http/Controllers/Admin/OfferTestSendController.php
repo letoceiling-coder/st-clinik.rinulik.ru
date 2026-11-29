@@ -132,6 +132,8 @@ class OfferTestSendController extends AdminController
                 bodyText: str_replace('{unsubscribe_link}', '(ссылка отписки)', (string) ($snapshot['email_text'] ?? '')),
                 unsubscribeUrl: '(ссылка отписки)',
                 pixelUrl: null,
+                preheader: (string) ($snapshot['email_preheader'] ?? ''),
+                stopUrl: route('offer.stop', ['code' => $offer->short_code]),
             );
             $wait = $guard->wait('send', 'email');
             if ($wait > 0) {
@@ -217,7 +219,7 @@ class OfferTestSendController extends AdminController
     private function textMeta(Offer $offer, string $channel, ?string $custom, MessengerOfferSender $messenger): array
     {
         if (in_array($channel, ['telegram', 'max', 'vk'], true)) {
-            $body = $messenger->composeText($offer, $custom);
+            $body = $messenger->composeText($offer, $custom, $channel);
             $limit = (int) config("outreach.limits.{$channel}", 4096);
             $count = mb_strlen($body);
 

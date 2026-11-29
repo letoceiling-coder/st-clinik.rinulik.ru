@@ -34,6 +34,8 @@ class Clinic extends Model
 
     public const HIDDEN_BY_SUBSCRIPTION = 'subscription';
 
+    public const HIDDEN_BY_OWNER_REQUEST = 'owner_request';
+
     /** Статусы, в которых карточку без владельца можно передать клинике (по КП или заявке «Это ваша клиника?»). */
     public const CLAIMABLE_STATUSES = ['draft', 'pending', 'approved', 'published', 'hidden'];
 
@@ -82,6 +84,7 @@ class Clinic extends Model
             'has_anesthesia' => 'boolean',
             'has_microscope' => 'boolean',
             'has_ct' => 'boolean',
+            'outreach_opt_out_at' => 'datetime',
         ];
     }
 
