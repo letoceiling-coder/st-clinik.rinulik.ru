@@ -6,6 +6,7 @@ use App\Mail\OfferMail;
 use App\Models\Campaign;
 use App\Models\Offer;
 use App\Models\OutreachMessage;
+use App\Rules\RussianPhone;
 use App\Services\Offers\ContactValidator;
 use App\Services\Offers\MessengerOfferSender;
 use App\Services\Offers\OfferDispatchService;

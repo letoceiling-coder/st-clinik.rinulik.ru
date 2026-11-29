@@ -100,15 +100,18 @@ class OfferDispatchService
         if (StopListEntry::blocks($channel, $contact)) {
             throw new RuntimeException('Контакт в стоп-листе.');
         }
-        // Ручные каналы (в т.ч. «clinic:ID») не проверяем; email — без DNS, мессенджеры — через парсер.
-        if ($info['mode'] === 'messenger' || $channel === 'email') {
-            // Телефоны в мессенджерах проверяет отдельная кнопка «Проверить номера» (с лимитом), здесь — только ники и ссылки.
+        if (in_array($channel, ['telegram', 'max', 'vk', 'email'], true) && ! str_starts_with($contact, 'clinic:')) {
+            // Мессенджеры через парсер и email проверяются строго (email — без DNS). Телефоны в мессенджерах
+            // проверяет отдельная кнопка «Проверить номера» с лимитом, здесь удалённо — только ники и ссылки.
+            // В ручном режиме отсекаем лишь служебные ссылки и ботов: формат менеджер выбирает сам.
+            $strict = $info['mode'] === 'messenger' || $channel === 'email';
             $isPhone = preg_match('/^\+?\d{10,15}$/', (string) preg_replace('/[\s()-]+/', '', $contact)) === 1;
             $check = $this->contacts->checkValue($channel, $contact, remote: $info['mode'] === 'messenger' && ! $isPhone);
-            if (in_array($check['status'], ['service', 'bot', 'invalid', 'not_found'], true)) {
+            $blocking = $strict ? ['service', 'bot', 'invalid', 'not_found'] : ['service', 'bot'];
+            if (in_array($check['status'], $blocking, true)) {
                 throw new RuntimeException($check['note'] ?? 'Контакт недоступен для отправки.');
             }
-            if (filled($check['normalized'])) {
+            if ($strict && filled($check['normalized'])) {
                 $contact = $check['normalized'];
             }
         }
