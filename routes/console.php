@@ -14,6 +14,7 @@ Schedule::command('db:backup')->dailyAt('03:30')->withoutOverlapping()->onOneSer
 Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('parser:poll-tasks')->everyFifteenSeconds()->withoutOverlapping()->onOneServer();
 Schedule::command('notifications:appointment-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('notifications:review-requests')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('assistant:reindex-catalog')->dailyAt('04:15')->withoutOverlapping()->onOneServer();
 Schedule::command('broadcasts:dispatch-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
 // Пульс планировщика и проверка состояния системы: о сбоях суперадмины узнают в MAX и на почте.

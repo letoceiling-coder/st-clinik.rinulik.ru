@@ -50,7 +50,7 @@
 | `st-clinik-sqlite` | Старая SQLite-база (источник переноса, хранится для отката) |
 | `st-clinik-public` | Собранные Vite-ассеты и корень `public/` для nginx |
 
-Резервные копии БД: `storage/app/backups/db-*.sql.gz` в томе `st-clinik-storage` (последние 14). Ручной запуск: `docker exec -u www-data st-clinik-app php artisan db:backup`. Копии перед переходом на PostgreSQL: `/opt/st-clinik/backups/`.
+Резервные копии БД: `storage/app/backups/db-*.sql.gz` в томе `st-clinik-storage` (последние 14). В бакете S3 остаются последние 7 дней, более старые дампы удаляются. Ручной запуск: `docker exec -u www-data st-clinik-app php artisan db:backup`. Копии перед переходом на PostgreSQL: `/opt/st-clinik/backups/`.
 
 Файл **`.env` на сервере** лежит в `/opt/st-clinik/.env`, монтируется в контейнер read-only. Секреты в git не коммитить.
 
@@ -133,9 +133,9 @@ tar -czf $env:TEMP/st-clinik-deploy.tgz `
   resources routes config scripts/deploy-production.sh deploy `
   package.json package-lock.json vite.config.ts public/build
 
-scp $env:TEMP/st-clinik-deploy.tgz root@93.189.229.117:/tmp/st-clinik-deploy.tgz
+scp -P 2222 $env:TEMP/st-clinik-deploy.tgz root@94.154.11.18:/tmp/st-clinik-deploy.tgz
 
-ssh root@93.189.229.117 "cd /opt/st-clinik && tar -xzf /tmp/st-clinik-deploy.tgz && SKIP_GIT_PULL=1 bash scripts/deploy-production.sh"
+ssh -p 2222 root@94.154.11.18 "cd /opt/st-clinik && tar -xzf /tmp/st-clinik-deploy.tgz && SKIP_GIT_PULL=1 bash scripts/deploy-production.sh"
 ```
 
 На Linux/macOS замените путь к архиву на `/tmp/st-clinik-deploy.tgz`.
@@ -157,7 +157,7 @@ bash scripts/deploy-production.sh
 
 ## Резервные копии и восстановление
 
-Копии делает планировщик: `php artisan db:backup` ежедневно в 03:30 (`pg_dump | gzip` → `storage/app/backups/db-YYYYMMDD-HHMMSS.sql.gz`, хранится 14 последних). Если в центре интеграций настроено S3-хранилище, копия дополнительно уходит во внешний бакет.
+Копии делает планировщик: `php artisan db:backup` ежедневно в 03:30 (`pg_dump | gzip` → `storage/app/backups/db-YYYYMMDD-HHMMSS.sql.gz`, на сервере хранится 14 последних). Если в центре интеграций настроено S3-хранилище, копия уходит в бакет (`db/`), а дампы старше 7 дней оттуда удаляются той же командой.
 
 ### Восстановление БД (пошагово)
 
@@ -226,7 +226,7 @@ docker logs -f st-clinik-web
 1. **Не занимать порт 18744** и не переиспользовать имена томов `st-clinik-*` / контейнеров `st-clinik-app`, `st-clinik-web`.
 2. **Отдельный server_name** и TLS-сертификат; прокси на свой локальный порт compose.
 3. **Свой каталог** (например `/opt/other-project`), свой `.env`, свой `docker-compose.yml`.
-4. Общий только хост **93.189.229.117** и, при необходимости, инфраструктура **rinulik.ru** / **parser.rinulik.ru** — по согласованию и отдельным ключам API.
+4. Общий только хост **94.154.11.18** (домен **mirklinik.ru**, SSH-порт **2222**) и, при необходимости, инфраструктура **rinulik.ru** / **parser.rinulik.ru** — по согласованию и отдельным ключам API.
 
 ---
 

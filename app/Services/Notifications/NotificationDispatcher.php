@@ -38,7 +38,7 @@ class NotificationDispatcher
                 'type' => 'appointment',
                 'title' => NotificationEvents::label($eventKey),
                 'body' => $this->inAppBody($appointment),
-                'url' => route('account.appointments'),
+                'url' => $notification->url() ?? route('account.appointments'),
             ]);
         }
 

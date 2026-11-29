@@ -14,6 +14,7 @@ use App\Services\SlotAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
@@ -125,6 +126,75 @@ class BookingController extends Controller
             'cancel_url' => URL::signedRoute('appointments.cancel', $appointment),
             'reschedule_url' => URL::signedRoute('appointments.reschedule', $appointment),
         ], $this->seo->private('Ваша запись'));
+    }
+
+    /** Файл .ics «Добавить в календарь»: ссылка подписана, в событии нет данных пациента. */
+    public function calendar(Appointment $appointment): HttpResponse
+    {
+        $appointment->load(['clinic:id,slug,name,address,phone', 'doctor:id,name', 'service:id,name']);
+        $clinic = $appointment->clinic;
+        $summary = 'Приём'.($appointment->doctor ? ': '.$appointment->doctor->name : '').($clinic ? ' — '.$clinic->name : '');
+        $description = implode("\n", array_filter([
+            $appointment->service?->name,
+            $clinic?->phone ? 'Телефон клиники: '.$clinic->phone : null,
+            'Управление записью: '.$this->manageUrl($appointment),
+        ]));
+        $cancelled = in_array($appointment->status, ['cancelled', 'no_show'], true);
+
+        $lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//'.self::icsText((string) config('app.name')).'//Appointments//RU',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+            'BEGIN:VEVENT',
+            'UID:appointment-'.$appointment->id.'@'.(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost'),
+            'DTSTAMP:'.now()->utc()->format('Ymd\THis\Z'),
+            'DTSTART:'.$appointment->starts_at->copy()->utc()->format('Ymd\THis\Z'),
+            'DTEND:'.$appointment->ends_at->copy()->utc()->format('Ymd\THis\Z'),
+            'SUMMARY:'.self::icsText($summary),
+            'DESCRIPTION:'.self::icsText($description),
+            'LOCATION:'.self::icsText((string) ($clinic?->address ?? '')),
+            'STATUS:'.($cancelled ? 'CANCELLED' : 'CONFIRMED'),
+            'BEGIN:VALARM',
+            'TRIGGER:-PT2H',
+            'ACTION:DISPLAY',
+            'DESCRIPTION:'.self::icsText($summary),
+            'END:VALARM',
+            'END:VEVENT',
+            'END:VCALENDAR',
+        ];
+
+        $body = implode("\r\n", array_map(self::icsFold(...), $lines))."\r\n";
+
+        return response($body, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="appointment-'.$appointment->id.'.ics"',
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex',
+        ]);
+    }
+
+    /** Экранирование текста по RFC 5545. */
+    private static function icsText(string $value): string
+    {
+        return str_replace(['\\', ';', ',', "\r\n", "\n"], ['\\\\', '\\;', '\\,', '\\n', '\\n'], $value);
+    }
+
+    /** Строки длиннее 75 байт переносятся с пробелом в начале продолжения (RFC 5545, 3.1). */
+    private static function icsFold(string $line): string
+    {
+        $parts = [];
+        $limit = 75;
+        while (strlen($line) > $limit) {
+            $chunk = mb_strcut($line, 0, $limit, 'UTF-8');
+            $parts[] = $chunk;
+            $line = substr($line, strlen($chunk));
+            $limit = 74;
+        }
+        $parts[] = $line;
+
+        return implode("\r\n ", $parts);
     }
 
     public function cancel(Request $request, Appointment $appointment): RedirectResponse

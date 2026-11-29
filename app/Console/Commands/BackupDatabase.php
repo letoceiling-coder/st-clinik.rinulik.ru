@@ -2,17 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Services\DatabaseBackupOffsite;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Facades\Storage;
 
 class BackupDatabase extends Command
 {
     protected $signature = 'db:backup
         {--keep=14 : Сколько последних копий хранить}';
 
-    protected $description = 'Резервная копия PostgreSQL (pg_dump, gzip) в storage/app/backups с ротацией';
+    protected $description = 'Резервная копия PostgreSQL (pg_dump, gzip): локально и в S3, в бакете хранятся последние 7 дней';
 
     public function handle(): int
     {
@@ -52,30 +52,36 @@ class BackupDatabase extends Command
         return $this->uploadOffsite($path);
     }
 
-    /** Копия вне сервера, если в центре интеграций настроено хранилище S3. */
+    /** Копия вне сервера и удаление из бакета дампов старше 7 дней. */
     private function uploadOffsite(string $path): int
     {
-        if (blank(config('filesystems.disks.backups.bucket')) || blank(config('filesystems.disks.backups.secret'))) {
+        $offsite = app(DatabaseBackupOffsite::class);
+
+        if (! $offsite->isConfigured()) {
             $this->line('S3 не настроен — копия хранится только на сервере.');
 
             return self::SUCCESS;
         }
 
-        $stream = fopen($path, 'rb');
-
         try {
-            Storage::disk('backups')->writeStream('db/'.basename($path), $stream);
+            $remotePath = $offsite->upload($path);
         } catch (\Throwable $e) {
             $this->error('Не удалось загрузить копию в S3: '.$e->getMessage());
 
             return self::FAILURE;
-        } finally {
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
         }
 
-        $this->info('Копия загружена в S3: db/'.basename($path));
+        $this->info('Копия загружена в S3: '.$remotePath);
+
+        try {
+            $deleted = $offsite->pruneOlderThanDays();
+        } catch (\Throwable $e) {
+            $this->error('Копия загружена, но старые копии в бакете не удалены: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->info('Из бакета удалены копии старше '.DatabaseBackupOffsite::RETENTION_DAYS.' дней: '.$deleted);
 
         return self::SUCCESS;
     }

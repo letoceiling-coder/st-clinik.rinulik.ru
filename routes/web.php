@@ -127,6 +127,7 @@ Route::get('/clinics/{slug}/booking', [BookingController::class, 'create'])->nam
 Route::post('/clinics/{slug}/booking', [BookingController::class, 'store'])->middleware('throttle:booking')->name('booking.store');
 Route::middleware('signed')->group(function () {
     Route::get('/appointments/{appointment}', [BookingController::class, 'show'])->whereNumber('appointment')->name('appointments.show');
+    Route::get('/appointments/{appointment}/calendar.ics', [BookingController::class, 'calendar'])->whereNumber('appointment')->name('appointments.calendar');
     Route::post('/appointments/{appointment}/cancel', [BookingController::class, 'cancel'])->whereNumber('appointment')->middleware('throttle:booking')->name('appointments.cancel');
     Route::post('/appointments/{appointment}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('appointment')->middleware('throttle:booking')->name('appointments.reschedule');
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ClinicDetailResource;
 use App\Http\Resources\ClinicResource;
 use App\Http\Resources\ReviewResource;
+use App\Models\Appointment;
 use App\Models\Clinic;
 use App\Models\HistoryEntry;
 use App\Models\Organization;
@@ -77,6 +78,8 @@ class ClinicController extends Controller
                 'can_subscribe' => $request->user() !== null,
             ],
             'visit' => app(ClinicVisitInfo::class)->forClinic($clinic),
+            // Ссылка «Оставить отзыв» из письма после приёма: врач, услуга и дата визита уже выбраны.
+            'review_prefill' => $this->reviewPrefill($request, $clinic),
             // Карточка без владельца собрана из открытых источников: честно помечаем и предлагаем клинике забрать её.
             'ownership' => [
                 'claimed' => ! ($unclaimed = $clinic->organization_id !== null
@@ -84,6 +87,26 @@ class ClinicController extends Controller
                 'claim_url' => $unclaimed ? route('clinics.claim.show', $clinic->slug) : null,
             ],
         ], $seoData);
+    }
+
+    /** @return array{doctor_id: int|null, service_id: int|null, visit_date: string}|null */
+    private function reviewPrefill(Request $request, Clinic $clinic): ?array
+    {
+        $appointmentId = $request->integer('review');
+        $user = $request->user();
+        if ($appointmentId <= 0 || $user === null) {
+            return null;
+        }
+
+        $appointment = Appointment::query()->whereKey($appointmentId)
+            ->where('user_id', $user->id)->where('clinic_id', $clinic->id)->where('status', 'completed')
+            ->first(['id', 'doctor_id', 'service_id', 'starts_at']);
+
+        return $appointment ? [
+            'doctor_id' => $appointment->doctor_id,
+            'service_id' => $appointment->service_id,
+            'visit_date' => $appointment->starts_at->toDateString(),
+        ] : null;
     }
 
     /**

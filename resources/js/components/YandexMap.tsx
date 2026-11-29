@@ -11,33 +11,33 @@ export interface MapPoint {
     address?: string | null;
 }
 
-let ymapsLoader: Promise<typeof ymaps> | null = null;
+let ymapsLoader: Promise<YandexMaps3> | null = null;
 
-function loadYmaps(apiKey: string): Promise<typeof ymaps> {
+function loadYmaps(apiKey: string): Promise<YandexMaps3> {
     if (typeof window === 'undefined') {
         return Promise.reject(new Error('Yandex Maps is client-only'));
     }
-    if (window.ymaps) {
-        return new Promise((resolve) => {
-            window.ymaps!.ready(() => resolve(window.ymaps!));
-        });
+    if (window.ymaps3) {
+        return window.ymaps3.ready.then(() => window.ymaps3!);
     }
     if (!ymapsLoader) {
         ymapsLoader = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`;
+            script.src = `https://api-maps.yandex.ru/v3/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`;
             script.async = true;
             script.onload = () => {
-                window.ymaps?.ready(() => {
-                    if (window.ymaps) {
-                        resolve(window.ymaps);
-                    } else {
-                        reject(new Error('Yandex Maps failed to load'));
-                    }
-                });
+                const api = window.ymaps3;
+                if (!api) {
+                    reject(new Error('Yandex Maps failed to load'));
+                    return;
+                }
+                api.ready.then(() => resolve(api)).catch(reject);
             };
             script.onerror = () => reject(new Error('Yandex Maps script error'));
             document.head.appendChild(script);
+        });
+        ymapsLoader.catch(() => {
+            ymapsLoader = null;
         });
     }
 
@@ -59,7 +59,7 @@ export default function YandexMap({
 }) {
     const mapId = useId().replace(/:/g, '');
     const hostRef = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<ymaps.Map | null>(null);
+    const mapRef = useRef<YandexMapInstance | null>(null);
     const { app } = usePage<SharedProps>().props;
     const apiKey = app.yandex_maps_key as string | undefined;
     const [error, setError] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export default function YandexMap({
         let disposeFit: (() => void) | null = null;
 
         loadYmaps(apiKey)
-            .then((ym) => {
+            .then(async (ym) => {
                 if (cancelled || !hostRef.current) {
                     return;
                 }
@@ -83,65 +83,58 @@ export default function YandexMap({
                 mapRef.current?.destroy();
                 hostRef.current.innerHTML = '';
 
-                const center = activeSlug
-                    ? (() => {
-                          const active = valid.find((p) => p.slug === activeSlug);
-                          return active ? [active.lat, active.lng] : [valid[0].lat, valid[0].lng];
-                      })()
-                    : [valid[0].lat, valid[0].lng];
-
-                const map = new ym.Map(
-                    hostRef.current,
-                    { center, zoom, controls: ['zoomControl', 'geolocationControl'] },
-                    { suppressMapOpenBlock: true },
-                );
+                const active = activeSlug ? valid.find((point) => point.slug === activeSlug) : undefined;
+                const focus = active ?? valid[0];
+                const center: [number, number] = [focus.lng, focus.lat];
+                const map = new ym.YMap(hostRef.current, { location: { center, zoom } });
                 mapRef.current = map;
-
-                const placeControl = (name: string, top: number): void => {
-                    const control = map.controls.get(name);
-                    if (control) {
-                        control.options.set('position', { top, right: 12, left: 'auto' });
-                    }
-                };
-                placeControl('zoomControl', 12);
-                placeControl('geolocationControl', 92);
+                map.addChild(new ym.YMapDefaultSchemeLayer({}));
+                map.addChild(new ym.YMapDefaultFeaturesLayer({}));
 
                 valid.forEach((point) => {
-                    const placemark = new ym.Placemark(
-                        [point.lat, point.lng],
-                        {
-                            balloonContentHeader: point.name,
-                            balloonContentBody: point.address ?? '',
-                            hintContent: point.name,
-                        },
-                        {
-                            preset: point.slug === activeSlug ? 'islands#orangeIcon' : 'islands#darkBlueDotIcon',
-                        },
-                    );
-                    placemark.events.add('click', () => {
+                    const pin = document.createElement('button');
+                    pin.type = 'button';
+                    pin.className = cx('yandex-map__pin', point.slug === activeSlug && 'is-active');
+                    pin.title = point.address ? `${point.name}, ${point.address}` : point.name;
+                    pin.setAttribute('aria-label', point.name);
+                    pin.addEventListener('click', () => {
                         router.visit(`/clinics/${point.slug}`);
                     });
-                    map.geoObjects.add(placemark);
+                    map.addChild(new ym.YMapMarker({ coordinates: [point.lng, point.lat] }, pin));
                 });
+
+                try {
+                    const theme = await ym.import('@yandex/ymaps3-default-ui-theme');
+                    const controls = new ym.YMapControls({ position: 'right' });
+                    if (theme.YMapZoomControl) {
+                        controls.addChild(new theme.YMapZoomControl({}));
+                    }
+                    if (theme.YMapGeolocationControl) {
+                        controls.addChild(new theme.YMapGeolocationControl({}));
+                    }
+                    map.addChild(controls);
+                } catch {
+                    // Карта остаётся рабочей без кнопок масштаба, если пакет контролов не загрузился.
+                }
 
                 const host = hostRef.current;
                 const isVisible = (): boolean => host.offsetWidth > 0 && host.offsetHeight > 0;
-
-                /** Центр и масштаб по меткам. Считается только для видимой карты: в скрытом блоке размер нулевой. */
                 const applyView = (): void => {
                     if (valid.length > 1 && !activeSlug) {
-                        const lats = valid.map((p) => p.lat);
-                        const lngs = valid.map((p) => p.lng);
-                        map.setBounds(
-                            [
-                                [Math.min(...lats), Math.min(...lngs)],
-                                [Math.max(...lats), Math.max(...lngs)],
-                            ],
-                            { checkZoomRange: true, zoomMargin: 40 },
-                        );
-                    } else {
-                        map.setCenter(center, zoom);
+                        const lngs = valid.map((point) => point.lng);
+                        const lats = valid.map((point) => point.lat);
+                        const minLng = Math.min(...lngs);
+                        const maxLng = Math.max(...lngs);
+                        const minLat = Math.min(...lats);
+                        const maxLat = Math.max(...lats);
+                        if (minLng === maxLng && minLat === maxLat) {
+                            map.setLocation({ center: [minLng, minLat], zoom });
+                            return;
+                        }
+                        map.setLocation({ bounds: [[minLng, minLat], [maxLng, maxLat]] });
+                        return;
                     }
+                    map.setLocation({ center, zoom });
                 };
 
                 let wasVisible = isVisible();
@@ -149,29 +142,18 @@ export default function YandexMap({
                     applyView();
                 }
 
-                const fitMap = (): void => {
-                    map.container.fitToViewport();
-                };
-                fitMap();
-                requestAnimationFrame(fitMap);
-                window.setTimeout(fitMap, 350);
-
                 const onResize = (): void => {
                     const visible = isVisible();
-                    fitMap();
                     if (visible && !wasVisible) {
-                        // Карту раскрыли («Показать карту»): пересчитываем вид под реальный размер.
                         applyView();
                     }
                     wasVisible = visible;
                 };
                 window.addEventListener('resize', onResize);
-
                 const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
                 if (hostRef.current && observer) {
                     observer.observe(hostRef.current);
                 }
-
                 disposeFit = () => {
                     window.removeEventListener('resize', onResize);
                     observer?.disconnect();

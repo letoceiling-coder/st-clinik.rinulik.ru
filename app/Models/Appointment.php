@@ -61,6 +61,8 @@ class Appointment extends Model
             'requested_starts_at' => 'datetime',
             'requested_ends_at' => 'datetime',
             'consent_at' => 'datetime',
+            'review_requested_at' => 'datetime',
+            'review_reminded_at' => 'datetime',
             'is_child' => 'boolean',
         ];
     }

@@ -10,6 +10,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 
 class AppointmentStatusNotification extends Notification implements ShouldQueue
 {
@@ -21,7 +22,15 @@ class AppointmentStatusNotification extends Notification implements ShouldQueue
         private readonly string $title,
         private readonly string $body,
         private readonly ?string $url = null,
+        private readonly string $actionLabel = 'Открыть запись',
+        private readonly ?string $calendarUrl = null,
     ) {}
+
+    /** Куда ведёт уведомление внутри платформы; null — список записей. */
+    public function url(): ?string
+    {
+        return $this->url;
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -57,7 +66,10 @@ class AppointmentStatusNotification extends Notification implements ShouldQueue
             ->line($this->body);
 
         if ($this->url !== null) {
-            $message->action('Открыть запись', $this->url);
+            $message->action($this->actionLabel, $this->url);
+        }
+        if ($this->calendarUrl !== null) {
+            $message->line('Добавьте приём в свой календарь, чтобы не забыть: '.$this->calendarUrl);
         }
 
         return $message->salutation('С уважением, '.config('app.name'));
@@ -122,8 +134,39 @@ class AppointmentStatusNotification extends Notification implements ShouldQueue
         $body = "{$title}.\n{$details}";
 
         $url = route('account.appointments', absolute: true);
+        $calendarUrl = in_array($eventKey, [NotificationEvents::APPOINTMENT_CREATED, NotificationEvents::APPOINTMENT_CONFIRMED, NotificationEvents::APPOINTMENT_RESCHEDULED], true)
+            ? self::calendarUrl($appointment)
+            : null;
 
-        return new self($appointment, $eventKey, $title.' — '.config('app.name'), $body, $url);
+        return new self($appointment, $eventKey, $title.' — '.config('app.name'), $body, $url, calendarUrl: $calendarUrl);
+    }
+
+    /** Подписанная ссылка на .ics: открывается без входа, но только для этой записи. */
+    public static function calendarUrl(Appointment $appointment): string
+    {
+        return URL::signedRoute('appointments.calendar', ['appointment' => $appointment->id]);
+    }
+
+    /** «Как прошёл приём?» — после визита; ссылка открывает форму отзыва с уже выбранными клиникой и врачом. */
+    public static function forReviewRequest(Appointment $appointment, bool $reminder = false): self
+    {
+        $appointment->loadMissing(['clinic', 'doctor']);
+        $clinic = $appointment->clinic?->name ?? 'клиника';
+        $when = $appointment->starts_at?->timezone(config('app.timezone'))->format('d.m.Y') ?? '';
+        $doctor = $appointment->doctor?->name;
+
+        $title = ($reminder ? 'Напоминаем: оцените приём' : 'Как прошёл приём?').' — '.config('app.name');
+        $body = trim(($doctor ? "{$doctor}, " : '')."{$clinic}, {$when}.")
+            ."\nОцените визит — это займёт минуту. Отзыв получит отметку «Подтверждённый пациент» и поможет другим выбрать врача.";
+
+        return new self(
+            $appointment,
+            NotificationEvents::APPOINTMENT_REVIEW_REQUEST,
+            $title,
+            $body,
+            route('clinics.show', ['slug' => $appointment->clinic?->slug ?? '', 'review' => $appointment->id], absolute: true).'#reviews',
+            'Оставить отзыв',
+        );
     }
 
     public static function forReminder(Appointment $appointment, string $eventKey): self

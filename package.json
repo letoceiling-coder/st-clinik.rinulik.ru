@@ -7,8 +7,10 @@
         "build:client": "vite build",
         "dev": "vite",
         "typecheck": "tsc --noEmit",
-        "test:visual": "playwright test",
-        "test:visual:update": "playwright test --update-snapshots"
+        "qa": "tsc --noEmit",
+        "test:e2e": "playwright test tests/playwright/e2e --project=1280",
+        "test:visual": "playwright test tests/playwright/visual.spec.ts",
+        "test:visual:update": "playwright test tests/playwright/visual.spec.ts --update-snapshots"
     },
     "devDependencies": {
         "@playwright/test": "^1.55.0",
