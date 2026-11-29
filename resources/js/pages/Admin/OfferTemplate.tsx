@@ -1,9 +1,11 @@
-import { useForm, useHttp } from '@inertiajs/react';
+import { router, useForm, useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PageHead, Panel } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
+import FileDropzone from '@/components/ui/FileDropzone';
 import { Check, PhoneField, SelectField, TextArea, TextField } from '@/components/ui/Fields';
 import { Alert, Tabs } from '@/components/ui/Misc';
+import { confirmDialog } from '@/lib/dialog';
 
 type Field =
     | 'web_title'
@@ -45,6 +47,8 @@ interface Props {
         version: number | null;
         content: Partial<Record<Field, string | null>> | null;
         versions: { version: number; by: string | null; at: string | null; content: Partial<Record<Field, string | null>> }[];
+        attach_presentation?: boolean;
+        presentation?: { name: string; size: number; open_url: string } | null;
     } | null;
     defaults: Content;
     variables: Record<string, string>;
@@ -97,7 +101,13 @@ export default function AdminOfferTemplate({
     messenger_reserve,
     messenger_defaults,
 }: Props) {
-    const form = useForm({ name: template?.name ?? '', is_active: template?.is_active ?? true, ...contentOf(template, defaults, messenger_defaults) });
+    const form = useForm({
+        name: template?.name ?? '',
+        is_active: template?.is_active ?? true,
+        attach_presentation: template?.attach_presentation ?? false,
+        ...contentOf(template, defaults, messenger_defaults),
+    });
+    const [uploadingPresentation, setUploadingPresentation] = useState(false);
     const [focused, setFocused] = useState<Field>('web_body');
     const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
     const [clinicId, setClinicId] = useState<number | ''>(sample_clinics[0]?.id ?? '');
@@ -240,6 +250,66 @@ export default function AdminOfferTemplate({
                             })}
                         </div>
                     </Panel>
+
+                    {template ? (
+                        <Panel title="Презентация (PDF)">
+                            <div className="stack">
+                                <FileDropzone
+                                    label="Файл презентации"
+                                    accept="application/pdf"
+                                    hint="PDF до 10 МБ. Получатель увидит её по ссылке {presentation_link}; в мессенджерах можно приложить файлом."
+                                    value={null}
+                                    onChange={(file) => {
+                                        if (!file) return;
+                                        const fd = new FormData();
+                                        fd.append('file', file);
+                                        setUploadingPresentation(true);
+                                        router.post(`/admin/offers/templates/${template.id}/presentation`, fd, {
+                                            forceFormData: true,
+                                            preserveScroll: true,
+                                            onFinish: () => setUploadingPresentation(false),
+                                        });
+                                    }}
+                                />
+                                {template.presentation ? (
+                                    <div className="text-sm stack">
+                                        <p>
+                                            {template.presentation.name} ({template.presentation.size < 1024 * 1024
+                                                ? `${Math.max(1, Math.round(template.presentation.size / 1024))} КБ`
+                                                : `${(template.presentation.size / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`})
+                                        </p>
+                                        <div className="row row--wrap" style={{ gap: 8 }}>
+                                            <LinkButton href={template.presentation.open_url} target="_blank" rel="noopener" variant="outline" size="sm" icon="external">
+                                                Открыть
+                                            </LinkButton>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                icon="trash"
+                                                loading={uploadingPresentation}
+                                                onClick={async () => {
+                                                    if (!(await confirmDialog({ title: 'Удалить презентацию?', danger: true, confirmLabel: 'Удалить' }))) return;
+                                                    setUploadingPresentation(true);
+                                                    router.delete(`/admin/offers/templates/${template.id}/presentation`, {
+                                                        preserveScroll: true,
+                                                        onFinish: () => setUploadingPresentation(false),
+                                                    });
+                                                }}
+                                            >
+                                                Удалить
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : null}
+                                <Check
+                                    label="Прикладывать PDF к сообщениям в Telegram, MAX и VK"
+                                    checked={form.data.attach_presentation}
+                                    onChange={(e) => form.setData('attach_presentation', e.target.checked)}
+                                />
+                            </div>
+                        </Panel>
+                    ) : null}
 
                     <Panel title="Мессенджеры">
                         <div className="stack">

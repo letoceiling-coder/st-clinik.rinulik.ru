@@ -13,6 +13,8 @@ use App\Services\Parser\ParserMessengerClient;
 use App\Services\Parser\ParserMessengerException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class MessengerOfferSender
@@ -66,6 +68,7 @@ class MessengerOfferSender
         }
 
         $text = $this->composeText($offer, null, $recipient->channel);
+        $pack = $this->presentationForOffer($offer, $recipient->channel, $text);
         $message = $this->sendRaw(
             $recipient->channel,
             (string) $recipient->contact,
@@ -76,16 +79,19 @@ class MessengerOfferSender
                 'campaign_recipient_id' => $recipient->id,
                 'offer_id' => $offer->id,
                 'clinic_id' => $offer->clinic_id,
+                'presentation_skipped' => $pack['presentation_skipped'],
             ],
+            $pack['media'],
         );
 
         $recipient->forceFill(['provider_id' => $message->sent_id ?? $recipient->provider_id])->save();
     }
 
     /**
-     * @param  array{campaign_recipient_id?: int, offer_id?: int, clinic_id?: int, outreach_message_id?: int, account_id?: string|null}  $context
+     * @param  array{campaign_recipient_id?: int, offer_id?: int, clinic_id?: int, outreach_message_id?: int, account_id?: string|null, presentation_skipped?: string|null, attach_presentation?: bool, offer?: Offer}  $context
+     * @param  list<array{type: string, url: string, fileName: string}>  $media
      */
-    public function sendRaw(string $channel, string $to, string $text, string $clientRef, ?User $by, array $context = []): OutreachMessage
+    public function sendRaw(string $channel, string $to, string $text, string $clientRef, ?User $by, array $context = [], array $media = []): OutreachMessage
     {
         $meta = $this->channelMeta($channel) ?? throw new RuntimeException('Канал мессенджера недоступен.');
 
@@ -94,11 +100,20 @@ class MessengerOfferSender
             throw new RuntimeException($this->limitMessage($channel, $wait));
         }
 
+        if ($media === [] && isset($context['offer']) && $context['offer'] instanceof Offer) {
+            $attach = (bool) ($context['attach_presentation'] ?? false);
+            if ($attach) {
+                $pack = $this->presentationForOffer($context['offer'], $channel, $text, true);
+                $media = $pack['media'];
+                $context['presentation_skipped'] = $pack['presentation_skipped'];
+            }
+        }
+
         try {
             $response = match ($channel) {
-                'telegram' => $this->client->sendTelegram($to, $text, $clientRef),
-                'max' => $this->client->sendMax((string) $meta['profileId'], $to, $text, $clientRef),
-                'vk' => $this->client->sendVkProfile((string) $meta['profileId'], $to, $text, $clientRef),
+                'telegram' => $this->client->sendTelegram($to, $text, $clientRef, $media),
+                'max' => $this->client->sendMax((string) $meta['profileId'], $to, $text, $clientRef, $media),
+                'vk' => $this->client->sendVkProfile((string) $meta['profileId'], $to, $text, $clientRef, $media),
                 default => throw new RuntimeException('Неизвестный канал.'),
             };
         } catch (ParserMessengerException $e) {
@@ -117,6 +132,13 @@ class MessengerOfferSender
         $sentId = (string) ($response['sentId'] ?? '');
         $trackUntil = isset($response['trackRepliesUntil']) ? now()->parse((string) $response['trackRepliesUntil']) : now()->addHours(168);
 
+        $payload = $response;
+        if (filled($context['presentation_skipped'] ?? null)) {
+            $payload = is_array($payload)
+                ? [...$payload, 'presentation_skipped' => $context['presentation_skipped']]
+                : ['presentation_skipped' => $context['presentation_skipped']];
+        }
+
         $attributes = [
             'campaign_recipient_id' => $context['campaign_recipient_id'] ?? null,
             'offer_id' => $context['offer_id'] ?? null,
@@ -133,7 +155,7 @@ class MessengerOfferSender
             'error' => null,
             'track_until' => $trackUntil,
             'sent_by' => $by?->id,
-            'payload' => $response,
+            'payload' => $payload,
             'is_test' => str_starts_with($clientRef, 'test:'),
         ];
 
@@ -239,6 +261,48 @@ class MessengerOfferSender
         }
 
         return null;
+    }
+
+    /**
+     * @return array{media: list<array{type: string, url: string, fileName: string}>, presentation_skipped: string|null}
+     */
+    public function presentationForOffer(Offer $offer, string $channel, string $text, ?bool $forceAttach = null): array
+    {
+        $offer->loadMissing('templateVersion.template', 'clinic');
+        $template = $offer->templateVersion?->template;
+        if (! filled($template?->presentation_path)) {
+            return ['media' => [], 'presentation_skipped' => null];
+        }
+        $want = $forceAttach ?? (bool) $template->attach_presentation;
+        if (! $want) {
+            return ['media' => [], 'presentation_skipped' => null];
+        }
+        if ($channel === 'telegram' && mb_strlen($text) > (int) config('outreach.limits.telegram_caption', 1024)) {
+            return ['media' => [], 'presentation_skipped' => 'caption_limit'];
+        }
+        if (! in_array($channel, ['telegram', 'max', 'vk'], true)) {
+            return ['media' => [], 'presentation_skipped' => null];
+        }
+
+        $url = Storage::disk('public')->url((string) $template->presentation_path);
+        $fileName = $this->presentationFileName((string) $offer->clinic->name);
+        $type = $channel === 'max' ? 'file' : 'document';
+
+        return [
+            'media' => [['type' => $type, 'url' => $url, 'fileName' => $fileName]],
+            'presentation_skipped' => null,
+        ];
+    }
+
+    private function presentationFileName(string $orgName): string
+    {
+        $base = 'МирКлиник — '.Str::of($orgName)->replace(["\r", "\n"], ' ')->trim();
+        $name = $base.'.pdf';
+        if (mb_strlen($name) <= 100) {
+            return $name;
+        }
+
+        return rtrim(mb_substr($base, 0, 100 - mb_strlen('МирКлиник — .pdf'))).'.pdf';
     }
 
     private function limitMessage(string $channel, int $wait): string

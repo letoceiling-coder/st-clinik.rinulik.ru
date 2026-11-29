@@ -2,12 +2,15 @@
 
 namespace App\Services\Offers;
 
+use App\Models\AnalyticsEvent;
 use App\Models\Clinic;
+use App\Models\Lead;
 use App\Models\ParsedOrganization;
 use App\Models\PromotionPackage;
 use App\Models\Tariff;
 use App\Services\Monetization\MonetizationSettings;
 use App\Services\PromotionService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -45,10 +48,18 @@ class OfferRenderer
         '{manager.name}' => 'Имя менеджера',
         '{manager.phone}' => 'Телефон менеджера',
         '{unsubscribe_link}' => 'Ссылка для отписки',
+        '{presentation_link}' => 'Ссылка на PDF-презентацию',
+        '{org.rating_rank}' => 'Рейтинг: выше, чем у N% стоматологий города',
+        '{org.views_30d}' => 'Просмотров страницы клиники за 30 дней',
+        '{city.views_30d}' => 'Просмотров клиник города за 30 дней',
+        '{city.leads_30d}' => 'Заявок клиник города за 30 дней',
     ];
 
     /** Показатели, строки с которыми не показываются, если значения нет или оно нулевое. */
-    public const OPTIONAL_METRICS = ['{org.rating}', '{org.reviews}', '{competitors_in_city}', '{platform.clinics_in_city}', '{platform.visitors_in_city}'];
+    public const OPTIONAL_METRICS = [
+        '{org.rating}', '{org.reviews}', '{competitors_in_city}', '{platform.clinics_in_city}', '{platform.visitors_in_city}',
+        '{presentation_link}', '{org.rating_rank}', '{org.views_30d}', '{city.views_30d}', '{city.leads_30d}',
+    ];
 
     /** Рекомендуемый предел: два SMS-сегмента кириллицей. */
     public const SMS_MAX_SEGMENTS = 2;
@@ -165,6 +176,11 @@ class OfferRenderer
             '{manager.name}' => 'Менеджер',
             '{manager.phone}' => '+79000000001',
             '{unsubscribe_link}' => $links['unsubscribe_link'],
+            '{presentation_link}' => 'https://example.com/o/XXXXXXXXXX/presentation',
+            '{org.rating_rank}' => 'выше, чем у 75% стоматологий города',
+            '{org.views_30d}' => '120',
+            '{city.views_30d}' => '5 000',
+            '{city.leads_30d}' => '24',
         ];
     }
 
@@ -220,7 +236,80 @@ class OfferRenderer
             '{manager.name}' => $manager['name'],
             '{manager.phone}' => $manager['phone'],
             '{unsubscribe_link}' => $links['unsubscribe_link'] ?? '',
+            '{presentation_link}' => (string) ($links['presentation_link'] ?? ''),
+            '{org.rating_rank}' => $this->ratingRank($parsed, $cityId),
+            '{org.views_30d}' => $this->clinicViews30d((int) $clinic->id),
+            '{city.views_30d}' => $this->cityViews30d($cityId),
+            '{city.leads_30d}' => $this->cityLeads30d($cityId),
         ];
+    }
+
+    private function ratingRank(?ParsedOrganization $parsed, int $cityId): string
+    {
+        if ($parsed === null || ! $parsed->rating || (float) $parsed->rating <= 0) {
+            return '';
+        }
+
+        $clinicKey = (int) ($parsed->clinic_id ?? $parsed->id);
+
+        return Cache::remember("offer:metric:rating_rank:{$clinicKey}", 3600, function () use ($parsed, $cityId): string {
+            $rated = ParsedOrganization::query()->where('city_id', $cityId)->where('rating', '>', 0);
+            $total = (clone $rated)->count();
+            if ($total < 10) {
+                return '';
+            }
+            $lower = (clone $rated)->where('rating', '<', (float) $parsed->rating)->count();
+            $percent = (int) (floor(($lower / $total) * 100 / 5) * 5);
+            if ($percent < 30) {
+                return '';
+            }
+
+            return "выше, чем у {$percent}% стоматологий города";
+        });
+    }
+
+    private function clinicViews30d(int $clinicId): string
+    {
+        $min = (int) config('outreach.metric_min.views_30d', 30);
+        $count = Cache::remember("offer:metric:clinic_views:{$clinicId}", 3600, fn (): int => AnalyticsEvent::query()
+            ->where('event', AnalyticsEvent::EVENT_CLINIC_VIEW)
+            ->where('created_at', '>=', now()->subDays(30))
+            ->where('meta->clinic_id', $clinicId)
+            ->count());
+
+        return $count >= $min ? (string) $count : '';
+    }
+
+    private function cityViews30d(int $cityId): string
+    {
+        $min = (int) config('outreach.metric_min.city_views_30d', 200);
+        $clinicIds = Clinic::query()->where('city_id', $cityId)->pluck('id');
+        $count = Cache::remember("offer:metric:city_views:{$cityId}", 3600, function () use ($cityId, $clinicIds): int {
+            return AnalyticsEvent::query()
+                ->where('event', AnalyticsEvent::EVENT_CLINIC_VIEW)
+                ->where('created_at', '>=', now()->subDays(30))
+                ->where(function ($q) use ($cityId, $clinicIds): void {
+                    $q->where('city_id', $cityId);
+                    foreach ($clinicIds as $id) {
+                        $q->orWhere('meta->clinic_id', $id);
+                    }
+                })
+                ->count();
+        });
+
+        return $count >= $min ? number_format($count, 0, ',', ' ') : '';
+    }
+
+    private function cityLeads30d(int $cityId): string
+    {
+        $min = (int) config('outreach.metric_min.city_leads_30d', 10);
+        $count = Cache::remember("offer:metric:city_leads:{$cityId}", 3600, fn (): int => Lead::query()
+            ->where('source', '!=', DemoCabinetData::LEAD_SOURCE)
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereHas('clinic', fn ($q) => $q->where('city_id', $cityId))
+            ->count());
+
+        return $count >= $min ? (string) $count : '';
     }
 
     /**
@@ -322,7 +411,10 @@ class OfferRenderer
         $text = preg_replace('~\[([^\]]+)\]\((https?://[^\s)]+)\)~u', '$1: $2', $text) ?? $text;
         $text = preg_replace('/^#{1,2} /mu', '', $text) ?? $text;
 
-        return trim(preg_replace('/^- /mu', '• ', $text) ?? $text);
+        $text = preg_replace('/^- /mu', '• ', $text) ?? $text;
+
+        // После удаления строк без данных не оставляем двойных пустых промежутков.
+        return trim(preg_replace("/\n[ \t]*\n(?:[ \t]*\n)+/u", "\n\n", $text) ?? $text);
     }
 
     private function sms(string $text): string

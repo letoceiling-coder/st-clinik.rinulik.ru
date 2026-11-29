@@ -60,6 +60,11 @@ return [
     'opt_out_line' => 'Не актуально? Ответьте «СТОП» — больше не напишем. Удалить клинику из каталога: {stop_link}',
     'deletion_grace_days' => 3,
     'recheck_days' => 30,
+    'metric_min' => [
+        'views_30d' => 30,
+        'city_views_30d' => 200,
+        'city_leads_30d' => 10,
+    ],
     'rate_limits' => [
         'send' => [
             'telegram' => ['min_interval' => 30, 'daily' => 40],

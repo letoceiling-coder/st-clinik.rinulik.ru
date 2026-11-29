@@ -27,6 +27,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Response;
 use RuntimeException;
 
@@ -82,6 +83,15 @@ class OfferController extends Controller
     }
 
     /** Постоянная ссылка из текста КП на действующую демо-ссылку предложения. */
+    public function presentation(string $code): RedirectResponse
+    {
+        $offer = Offer::query()->where('short_code', $code)->with('templateVersion.template')->firstOrFail();
+        $path = $offer->templateVersion?->template?->presentation_path;
+        abort_unless(filled($path), 404);
+
+        return redirect()->away(Storage::disk('public')->url((string) $path), 302);
+    }
+
     public function shortDemo(string $code): RedirectResponse
     {
         $offer = Offer::query()->where('short_code', $code)->first();
@@ -160,7 +170,12 @@ class OfferController extends Controller
         $clinic = Clinic::query()->with(['city', 'specialties', 'photos', 'clinicServices.service'])->findOrFail($offer->clinic_id);
         $parsed = ParsedOrganization::query()->where('clinic_id', $clinic->id)->first();
         $demo = $offer->demoLink;
-        $vars = $renderer->variables($clinic, []);
+        $vars = $renderer->variables($clinic, $offers->links($offer));
+        $template = $offer->templateVersion?->template;
+        $presentation = filled($template?->presentation_path) ? [
+            'url' => route('offer.presentation', ['code' => $offer->short_code]),
+            'size' => (int) ($template->presentation_size ?? 0),
+        ] : null;
 
         return $this->page('Offer/Show', [
             'offer' => [
@@ -188,6 +203,7 @@ class OfferController extends Controller
             'demo_url' => $demo !== null && $demo->unavailableReason() === null ? $demo->url() : null,
             'claim_url' => $claimPreview['claimable'] ? route('offer.claim.show', ['token' => $token]) : null,
             'manager' => array_filter(app(OfferSettings::class)->manager()),
+            'presentation' => $presentation,
         ], app(Seo::class)->private($offer->snapshot['web_title'] ?? 'Предложение для клиники'));
     }
 

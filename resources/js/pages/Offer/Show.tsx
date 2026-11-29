@@ -29,9 +29,29 @@ interface Props {
     demo_url: string | null;
     claim_url: string | null;
     manager: { name?: string; phone?: string; email?: string };
+    presentation: { url: string; size: number } | null;
 }
 
-export default function OfferShow({ offer, clinic, stats, tariffs, plans, prepared, extra_html, trial, preview_url, about_url, demo_url, claim_url, manager }: Props) {
+function formatBytes(bytes: number): string {
+    return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`;
+}
+
+export default function OfferShow({
+    offer,
+    clinic,
+    stats,
+    tariffs,
+    plans,
+    prepared,
+    extra_html,
+    trial,
+    preview_url,
+    about_url,
+    demo_url,
+    claim_url,
+    manager,
+    presentation,
+}: Props) {
     const { flash } = usePage<SharedProps>().props;
     const form = useForm({ name: '', phone: '', email: '', position: '', comment: '', consent: false });
     const submit = (e: FormEvent) => {
@@ -61,6 +81,9 @@ export default function OfferShow({ offer, clinic, stats, tariffs, plans, prepar
                                 Демо-кабинет клиники
                             </AnchorButton>
                         ) : null}
+                        <Button type="button" size="lg" variant="outline" icon="file" className="offer-print-hide" onClick={() => window.print()}>
+                            Сохранить как PDF
+                        </Button>
                     </div>
                     <ul className="offer-links">
                         <li>
@@ -73,6 +96,13 @@ export default function OfferShow({ offer, clinic, stats, tariffs, plans, prepar
                                 <Icon name="file" size={16} /> Подробнее о сервисе и возможностях
                             </a>
                         </li>
+                        {presentation ? (
+                            <li>
+                                <a className="link" href={presentation.url} target="_blank" rel="noopener">
+                                    <Icon name="file" size={16} /> Презентация (PDF, {formatBytes(presentation.size)})
+                                </a>
+                            </li>
+                        ) : null}
                     </ul>
                     <p className="text-xs text-muted">Демо-кабинет открывается без регистрации и только для просмотра — данные заявок в нём примерные.</p>
                 </div>

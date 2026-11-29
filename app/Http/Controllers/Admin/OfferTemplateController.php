@@ -19,7 +19,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Inertia\Response;
 use RuntimeException;
 use Throwable;
@@ -65,11 +67,52 @@ class OfferTemplateController extends AdminController
             if ($changed) {
                 $template->versions()->create([...$this->content($data), 'version' => $version, 'created_by' => $request->user()->id]);
             }
-            $template->update(['name' => $data['name'], 'is_active' => (bool) ($data['is_active'] ?? false), 'current_version' => $version]);
+            $template->update([
+                'name' => $data['name'],
+                'is_active' => (bool) ($data['is_active'] ?? false),
+                'current_version' => $version,
+                'attach_presentation' => (bool) ($data['attach_presentation'] ?? $template->attach_presentation),
+            ]);
         });
         Audit::log('offers.template_updated', $template, ['new_version' => $changed]);
 
         return back()->with('success', $changed ? 'Сохранена новая версия шаблона. Уже сформированные КП не изменились.' : 'Шаблон сохранён.');
+    }
+
+    public function storePresentation(Request $request, OfferTemplate $template): RedirectResponse
+    {
+        $file = $request->validate(['file' => ['required', 'file', 'mimes:pdf', 'max:10240']])['file'];
+        if ($template->presentation_path) {
+            Storage::disk('public')->delete($template->presentation_path);
+        }
+        $path = $file->storeAs(
+            'offers/presentations',
+            $template->id.'-'.Str::lower(Str::random(8)).'.pdf',
+            'public',
+        );
+        $template->update([
+            'presentation_path' => $path,
+            'presentation_name' => $file->getClientOriginalName(),
+            'presentation_size' => $file->getSize(),
+        ]);
+        Audit::log('offers.presentation_uploaded', $template);
+
+        return back()->with('success', 'Презентация загружена.');
+    }
+
+    public function destroyPresentation(OfferTemplate $template): RedirectResponse
+    {
+        if ($template->presentation_path) {
+            Storage::disk('public')->delete($template->presentation_path);
+        }
+        $template->update([
+            'presentation_path' => null,
+            'presentation_name' => null,
+            'presentation_size' => null,
+        ]);
+        Audit::log('offers.presentation_deleted', $template);
+
+        return back()->with('success', 'Презентация удалена.');
     }
 
     /** Предпросмотр несохранённого текста на конкретной организации. */
@@ -165,6 +208,12 @@ class OfferTemplateController extends AdminController
                     'at' => $v->created_at?->format('d.m.Y H:i'),
                     'content' => $v->only(OfferTemplateVersion::CONTENT_FIELDS),
                 ])->values(),
+                'attach_presentation' => (bool) $template->attach_presentation,
+                'presentation' => filled($template->presentation_path) ? [
+                    'name' => (string) $template->presentation_name,
+                    'size' => (int) ($template->presentation_size ?? 0),
+                    'open_url' => Storage::disk('public')->url((string) $template->presentation_path),
+                ] : null,
             ] : null,
             'defaults' => $this->defaultContent(),
             'variables' => OfferRenderer::VARIABLES,
@@ -181,7 +230,11 @@ class OfferTemplateController extends AdminController
     /** @return array<string, mixed> */
     private function validatedContent(Request $request): array
     {
-        $validator = Validator::make($request->all(), ['name' => ['required', 'string', 'max:120'], 'is_active' => ['boolean']] + OfferController::contentRules());
+        $validator = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:120'],
+            'is_active' => ['boolean'],
+            'attach_presentation' => ['boolean'],
+        ] + OfferController::contentRules());
         $validator->after(fn ($v) => app(OfferContentLimits::class)->validate($v, $request->all()));
 
         return $validator->validate();

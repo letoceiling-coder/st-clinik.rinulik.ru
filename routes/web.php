@@ -80,6 +80,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/o/{code}', [OfferController::class, 'short'])->where('code', '[A-Za-z0-9]{10}')->name('offer.short');
     Route::get('/o/{code}/demo', [OfferController::class, 'shortDemo'])->where('code', '[A-Za-z0-9]{10}')->name('offer.demo');
     Route::get('/o/{code}/preview', [OfferController::class, 'preview'])->where('code', '[A-Za-z0-9]{10}')->name('offer.preview');
+    Route::get('/o/{code}/presentation', [OfferController::class, 'presentation'])->where('code', '[A-Za-z0-9]{10}')->name('offer.presentation');
     Route::middleware('throttle:20,1')->group(function () {
         Route::get('/o/{code}/stop', [OfferController::class, 'stopShow'])->where('code', '[A-Za-z0-9]{10}')->name('offer.stop');
         Route::post('/o/{code}/stop', [OfferController::class, 'stopSubmit'])->where('code', '[A-Za-z0-9]{10}')->name('offer.stop.submit');
@@ -466,6 +467,8 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
             Route::post('/templates/test', [Admin\OfferTemplateController::class, 'test'])->middleware('throttle:10,1')->name('templates.test');
             Route::get('/templates/{template}', [Admin\OfferTemplateController::class, 'edit'])->name('templates.edit');
             Route::put('/templates/{template}', [Admin\OfferTemplateController::class, 'update'])->name('templates.update');
+            Route::post('/templates/{template}/presentation', [Admin\OfferTemplateController::class, 'storePresentation'])->middleware('throttle:10,1')->name('templates.presentation.store');
+            Route::delete('/templates/{template}/presentation', [Admin\OfferTemplateController::class, 'destroyPresentation'])->middleware('throttle:10,1')->name('templates.presentation.destroy');
 
             Route::get('/deletions', [Admin\DeletionRequestController::class, 'index'])->name('deletions.index');
             Route::post('/deletions/{deletionRequest}/execute', [Admin\DeletionRequestController::class, 'execute'])->whereNumber('deletionRequest')->middleware('throttle:10,1')->name('deletions.execute');

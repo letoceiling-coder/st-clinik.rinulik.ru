@@ -2,10 +2,10 @@ import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageHead, Panel, Table } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
-import { SelectField, TextArea, TextField } from '@/components/ui/Fields';
+import { Check, SelectField, TextArea, TextField } from '@/components/ui/Fields';
 import { Alert, Badge } from '@/components/ui/Misc';
 
-type OfferOption = { id: number; clinic: string | null; status: string };
+type OfferOption = { id: number; clinic: string | null; status: string; has_presentation: boolean };
 type TestMessage = {
     id: number;
     direction: string;
@@ -43,9 +43,19 @@ export default function OfferTestSend({
         channel: 'telegram' as string,
         recipient: '',
         custom_text: '',
+        attach_presentation: false,
     });
+    const selectedOffer = offers.find((o) => o.id === Number(form.data.offer_id));
     const [preview, setPreview] = useState<{
-        text: { body?: string; subject?: string; count: number; limit: number; over_limit?: boolean; html_kb?: number };
+        text: {
+            body?: string;
+            subject?: string;
+            count: number;
+            limit: number;
+            over_limit?: boolean;
+            html_kb?: number;
+            presentation?: { has_pdf: boolean; link: string | null; will_attach: boolean; skipped: string | null };
+        };
         check: { status: string; note: string | null; normalized?: string };
         presence?: { exists: boolean | null; note: string | null } | null;
     } | null>(null);
@@ -126,6 +136,19 @@ export default function OfferTestSend({
                             Проверить номер
                         </Button>
                     ) : null}
+                    {['telegram', 'max', 'vk'].includes(form.data.channel) ? (
+                        <div className="stack">
+                            <Check
+                                label="Приложить PDF шаблона"
+                                checked={form.data.attach_presentation}
+                                disabled={!selectedOffer?.has_presentation}
+                                onChange={(e) => form.setData('attach_presentation', e.target.checked)}
+                            />
+                            {!selectedOffer?.has_presentation ? (
+                                <p className="text-xs text-muted">У шаблона этого КП нет загруженной презентации.</p>
+                            ) : null}
+                        </div>
+                    ) : null}
                     <TextArea
                         label="Свой текст (необязательно)"
                         rows={5}
@@ -162,6 +185,27 @@ export default function OfferTestSend({
                                 </>
                             ) : null}
                         </p>
+                        {preview.text.presentation ? (
+                            <p className="text-sm text-muted">
+                                PDF:{' '}
+                                {preview.text.presentation.has_pdf
+                                    ? preview.text.presentation.will_attach
+                                        ? 'будет приложен к сообщению'
+                                        : preview.text.presentation.skipped === 'caption_limit'
+                                          ? 'не приложится (лимит подписи Telegram) — ссылка остаётся в тексте'
+                                          : 'не приложится'
+                                    : 'нет у шаблона'}
+                                {preview.text.presentation.link ? (
+                                    <>
+                                        {' '}
+                                        ·{' '}
+                                        <a className="link" href={preview.text.presentation.link} target="_blank" rel="noopener">
+                                            ссылка на презентацию
+                                        </a>
+                                    </>
+                                ) : null}
+                            </p>
+                        ) : null}
                         {preview.presence ? (
                             <p className="text-sm text-muted" title={preview.presence.note ?? undefined}>
                                 Наличие в мессенджере:{' '}

@@ -94,6 +94,8 @@ final class AuditActions
         'offers.template_created' => 'Создан шаблон КП',
         'offers.template_updated' => 'Изменён шаблон КП',
         'offers.template_test' => 'Тестовая отправка шаблона КП',
+        'offers.presentation_uploaded' => 'Загружена PDF-презентация шаблона КП',
+        'offers.presentation_deleted' => 'Удалена PDF-презентация шаблона КП',
         'offers.unsubscribed' => 'Отписка от КП',
         'offers.stop_removed' => 'Адрес убран из стоп-листа КП',
         'organization.blocked' => 'Организация заблокирована',

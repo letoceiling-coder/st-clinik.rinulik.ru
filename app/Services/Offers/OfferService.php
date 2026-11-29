@@ -114,15 +114,22 @@ class OfferService
         Audit::log('offers.extra_updated', $offer, ['by' => $by?->id]);
     }
 
-    /** @return array{offer_link: string, demo_link: string, preview_link: string, stop_link: string, unsubscribe_link: string, extra: string} */
+    /** @return array{offer_link: string, demo_link: string, preview_link: string, stop_link: string, unsubscribe_link: string, presentation_link: string, extra: string} */
     public function links(Offer $offer): array
     {
+        $offer->loadMissing('templateVersion.template');
+        $template = $offer->templateVersion?->template;
+        $presentationLink = filled($template?->presentation_path)
+            ? route('offer.presentation', ['code' => $offer->short_code])
+            : '';
+
         return [
             'offer_link' => $offer->shortUrl(),
             'demo_link' => route('offer.demo', ['code' => $offer->short_code]),
             'preview_link' => route('offer.preview', ['code' => $offer->short_code]),
             'stop_link' => route('offer.stop', ['code' => $offer->short_code]),
             'unsubscribe_link' => '{unsubscribe_link}',
+            'presentation_link' => $presentationLink,
             'extra' => (string) ($offer->extra_note ?? ''),
         ];
     }

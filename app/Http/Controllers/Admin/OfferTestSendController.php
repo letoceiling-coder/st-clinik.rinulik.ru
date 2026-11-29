@@ -26,10 +26,11 @@ class OfferTestSendController extends AdminController
 
     public function index(OutreachRateGuard $guard): Response
     {
-        $offers = Offer::query()->with('clinic:id,name')->latest('id')->limit(50)->get()->map(fn (Offer $o) => [
+        $offers = Offer::query()->with(['clinic:id,name', 'templateVersion.template:id,presentation_path'])->latest('id')->limit(50)->get()->map(fn (Offer $o) => [
             'id' => $o->id,
             'clinic' => $o->clinic?->name,
             'status' => $o->status,
+            'has_presentation' => filled($o->templateVersion?->template?->presentation_path),
         ])->values();
 
         $messages = OutreachMessage::query()->where('is_test', true)->latest('id')->limit(30)->get()->map(fn (OutreachMessage $m) => [
@@ -64,10 +65,11 @@ class OfferTestSendController extends AdminController
             'channel' => ['required', Rule::in(self::CHANNELS)],
             'recipient' => ['required', 'string', 'max:255'],
             'custom_text' => ['nullable', 'string', 'max:20000'],
+            'attach_presentation' => ['boolean'],
         ]);
 
-        $offer = Offer::query()->findOrFail($data['offer_id']);
-        $textMeta = $this->textMeta($offer, $data['channel'], $data['custom_text'] ?? null, $messenger);
+        $offer = Offer::query()->with('templateVersion.template')->findOrFail($data['offer_id']);
+        $textMeta = $this->textMeta($offer, $data['channel'], $data['custom_text'] ?? null, $messenger, (bool) ($data['attach_presentation'] ?? false));
         // Номер телефона проверяется один раз и через лимитер проверок (phone_check), а не повторно валидатором.
         $phone = $this->mobilePhone($data['channel'], $data['recipient']);
         $check = $validator->checkValue($data['channel'], $data['recipient'], remote: $phone === null);
@@ -96,16 +98,18 @@ class OfferTestSendController extends AdminController
             'channel' => ['required', Rule::in(self::CHANNELS)],
             'recipient' => ['required', 'string', 'max:255'],
             'custom_text' => ['nullable', 'string', 'max:20000'],
+            'attach_presentation' => ['boolean'],
         ]);
 
-        $offer = Offer::query()->with('clinic')->findOrFail($data['offer_id']);
+        $offer = Offer::query()->with(['clinic', 'templateVersion.template'])->findOrFail($data['offer_id']);
         $check = $validator->checkValue($data['channel'], $data['recipient'], remote: $this->mobilePhone($data['channel'], $data['recipient']) === null);
         if (in_array($check['status'], ['service', 'bot', 'invalid', 'not_found'], true)) {
             return back()->with('error', $check['note'] ?? 'Контакт недоступен.');
         }
         $recipient = $check['normalized'] ?? $data['recipient'];
 
-        $textMeta = $this->textMeta($offer, $data['channel'], $data['custom_text'] ?? null, $messenger);
+        $attachPresentation = (bool) ($data['attach_presentation'] ?? false);
+        $textMeta = $this->textMeta($offer, $data['channel'], $data['custom_text'] ?? null, $messenger, $attachPresentation);
         if ($textMeta['over_limit'] ?? false) {
             return back()->with('error', "Текст длиннее лимита канала: {$textMeta['count']} из {$textMeta['limit']}");
         }
@@ -168,6 +172,9 @@ class OfferTestSendController extends AdminController
         ]);
 
         try {
+            $pack = $attachPresentation
+                ? $messenger->presentationForOffer($offer, $data['channel'], $text, true)
+                : ['media' => [], 'presentation_skipped' => null];
             $messenger->sendRaw(
                 $data['channel'],
                 $recipient,
@@ -178,7 +185,9 @@ class OfferTestSendController extends AdminController
                     'outreach_message_id' => $message->id,
                     'offer_id' => $offer->id,
                     'clinic_id' => $offer->clinic_id,
+                    'presentation_skipped' => $pack['presentation_skipped'],
                 ],
+                $pack['media'],
             );
         } catch (RuntimeException $e) {
             $message->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 1000)]);
@@ -216,18 +225,26 @@ class OfferTestSendController extends AdminController
     /**
      * @return array<string, mixed>
      */
-    private function textMeta(Offer $offer, string $channel, ?string $custom, MessengerOfferSender $messenger): array
+    private function textMeta(Offer $offer, string $channel, ?string $custom, MessengerOfferSender $messenger, bool $attachPresentation = false): array
     {
         if (in_array($channel, ['telegram', 'max', 'vk'], true)) {
             $body = $messenger->composeText($offer, $custom, $channel);
             $limit = (int) config("outreach.limits.{$channel}", 4096);
             $count = mb_strlen($body);
+            $pack = $attachPresentation ? $messenger->presentationForOffer($offer, $channel, $body, true) : ['media' => [], 'presentation_skipped' => null];
+            $hasPdf = filled($offer->templateVersion?->template?->presentation_path);
 
             return [
                 'body' => $body,
                 'count' => $count,
                 'limit' => $limit,
                 'over_limit' => $count > $limit,
+                'presentation' => [
+                    'has_pdf' => $hasPdf,
+                    'link' => $hasPdf ? route('offer.presentation', ['code' => $offer->short_code]) : null,
+                    'will_attach' => $pack['media'] !== [],
+                    'skipped' => $pack['presentation_skipped'],
+                ],
             ];
         }
 

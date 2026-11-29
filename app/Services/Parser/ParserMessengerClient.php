@@ -130,40 +130,64 @@ class ParserMessengerClient
         return $this->request('GET', "/api/v1/max/profiles/{$profileId}/people/phone", null, ['phone' => $phone]);
     }
 
-    /** @return array<string, mixed> */
-    public function sendTelegram(string $to, string $text, string $clientRef): array
+    /**
+     * @param  list<array{type: string, url: string, fileName: string}>  $media
+     * @return array<string, mixed>
+     */
+    public function sendTelegram(string $to, string $text, string $clientRef, array $media = []): array
     {
-        return $this->request('POST', '/api/v1/telegram/messages', [
+        $body = [
             'to' => $to,
             'text' => $text,
             'trackReplies' => true,
             'trackHours' => self::TRACK_HOURS,
             'clientRef' => $clientRef,
-        ]);
+        ];
+        if ($media !== []) {
+            $body['media'] = $media;
+        }
+
+        return $this->request('POST', '/api/v1/telegram/messages', $body);
     }
 
-    /** @return array<string, mixed> */
-    public function sendMax(string $profileId, string $to, string $text, string $clientRef): array
+    /**
+     * @param  list<array{type: string, url: string, fileName: string}>  $media
+     * @return array<string, mixed>
+     */
+    public function sendMax(string $profileId, string $to, string $text, string $clientRef, array $media = []): array
     {
-        return $this->request('POST', "/api/v1/max/profiles/{$profileId}/messages", [
+        $body = [
             'to' => $to,
             'text' => $text,
             'trackReplies' => true,
             'trackHours' => self::TRACK_HOURS,
             'clientRef' => $clientRef,
-        ]);
+        ];
+        if ($media !== []) {
+            $body['media'] = $media;
+        }
+
+        return $this->request('POST', "/api/v1/max/profiles/{$profileId}/messages", $body);
     }
 
-    /** @return array<string, mixed> */
-    public function sendVkProfile(string $profileId, string $to, string $text, string $clientRef): array
+    /**
+     * @param  list<array{type: string, url: string, fileName: string}>  $media
+     * @return array<string, mixed>
+     */
+    public function sendVkProfile(string $profileId, string $to, string $text, string $clientRef, array $media = []): array
     {
-        return $this->request('POST', "/api/v1/vk/profiles/{$profileId}/messages", [
+        $body = [
             'to' => $to,
             'text' => $text,
             'trackReplies' => true,
             'trackHours' => self::TRACK_HOURS,
             'clientRef' => $clientRef,
-        ]);
+        ];
+        if ($media !== []) {
+            $body['media'] = $media;
+        }
+
+        return $this->request('POST', "/api/v1/vk/profiles/{$profileId}/messages", $body);
     }
 
     /**

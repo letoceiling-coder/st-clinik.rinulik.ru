@@ -19,7 +19,12 @@ class OfferTemplate extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'current_version' => 'integer'];
+        return [
+            'is_active' => 'boolean',
+            'current_version' => 'integer',
+            'attach_presentation' => 'boolean',
+            'presentation_size' => 'integer',
+        ];
     }
 
     public function versions(): HasMany
