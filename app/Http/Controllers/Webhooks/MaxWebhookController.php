@@ -17,8 +17,6 @@ class MaxWebhookController extends Controller
             if (! hash_equals((string) $secret, (string) $header)) {
                 abort(403);
             }
-        } elseif (app()->environment('production')) {
-            abort(403);
         }
 
         $conversation->handle($request->all());
