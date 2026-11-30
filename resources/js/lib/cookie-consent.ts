@@ -96,10 +96,15 @@ function clearYmArtifacts(): void {
         /* ignore */
     }
     try {
+        // Метрика ставит cookie на домен сайта и выше, поэтому удаляем по всем вариантам Domain.
+        const parts = window.location.hostname.split('.');
+        const domains = parts.slice(0, -1).map((_, i) => `; Domain=.${parts.slice(i).join('.')}`);
         document.cookie.split(';').forEach((chunk) => {
             const name = chunk.split('=')[0]?.trim();
             if (name && name.startsWith('_ym')) {
-                document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+                ['', ...domains].forEach((domain) => {
+                    document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax${domain}`;
+                });
             }
         });
     } catch {
@@ -148,6 +153,8 @@ export function saveCookieConsent(choice: Omit<CookieConsentChoice, 'necessary' 
     }
     if (next.analytics) {
         import('./yandex-metrika').then(({ ensureYandexMetrika }) => ensureYandexMetrika());
+    } else {
+        clearYmArtifacts();
     }
     notify();
 }
@@ -173,5 +180,7 @@ export function bootstrapCookieConsent(): void {
     applyFunctional(stored.functional);
     if (stored.analytics) {
         import('./yandex-metrika').then(({ ensureYandexMetrika }) => ensureYandexMetrika());
+    } else {
+        clearYmArtifacts();
     }
 }
