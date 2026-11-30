@@ -1,0 +1,66 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\FoundationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SiteClosedTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->seed(FoundationSeeder::class);
+        config(['site.closed' => true]);
+    }
+
+    public function test_visitor_sees_the_stub_instead_of_the_site(): void
+    {
+        foreach (['/', '/search', '/register', '/favorites'] as $url) {
+            $this->get($url)
+                ->assertStatus(503)
+                ->assertSee('Сайт в разработке');
+        }
+
+        $this->postJson('/leads', [])->assertStatus(503);
+        $this->getJson('/api/v1/clinics')->assertStatus(503);
+    }
+
+    public function test_login_documents_and_service_routes_stay_open(): void
+    {
+        foreach (['/login', '/privacy', '/privacy-request', '/robots.txt', '/up'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_signed_in_patient_still_sees_the_stub(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $user->forceFill(['role' => 'user'])->save();
+
+        $this->actingAs($user)->get('/')
+            ->assertStatus(503)
+            ->assertSee('Выйти из аккаунта');
+    }
+
+    public function test_administrator_sees_the_whole_site(): void
+    {
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->forceFill(['role' => 'superadmin'])->save();
+
+        $this->actingAs($admin)->get('/')->assertOk();
+        $this->actingAs($admin)->getJson('/api/v1/clinics')->assertOk();
+    }
+
+    public function test_open_site_is_unaffected(): void
+    {
+        config(['site.closed' => false]);
+
+        $this->get('/')->assertOk();
+    }
+}

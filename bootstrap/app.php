@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CloseSiteToVisitors;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\FinalizeMaxMiniAppResponse;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -41,8 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SetCurrentCity::class,
             HandleInertiaRequests::class,
             EnsureActiveUser::class,
+            CloseSiteToVisitors::class,
             FinalizeMaxMiniAppResponse::class,
         ]);
+        $middleware->api(append: [CloseSiteToVisitors::class]);
         $middleware->append(SeoHeaders::class);
 
         $middleware->alias([

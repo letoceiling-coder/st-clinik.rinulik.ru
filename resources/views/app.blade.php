@@ -34,7 +34,7 @@
         <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
     @endforeach
     @php($metrikaId = (string) config('services.yandex_metrika.counter_id'))
-    @if (ctype_digit($metrikaId) && ! request()->is('admin', 'admin/*', 'max', 'max/*'))
+    @if (! config('site.closed') && ctype_digit($metrikaId) && ! request()->is('admin', 'admin/*', 'max', 'max/*'))
         <script>
             window.ymCounterId = {{ $metrikaId }};
             window.ymWebvisor = {{ config('services.yandex_metrika.webvisor') ? 'true' : 'false' }};

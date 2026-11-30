@@ -60,9 +60,9 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'oauth' => fn () => [
-                'yandex' => (bool) config('services.yandex_oauth.enabled') && filled(config('services.yandex_oauth.client_id')),
-                'vk' => (bool) config('services.vk_oauth.enabled') && filled(config('services.vk_oauth.client_id')),
-                'max' => (bool) config('services.max_bot.login_enabled') && filled(config('services.max_bot.token')),
+                'yandex' => ! config('site.closed') && config('services.yandex_oauth.enabled') && filled(config('services.yandex_oauth.client_id')),
+                'vk' => ! config('site.closed') && config('services.vk_oauth.enabled') && filled(config('services.vk_oauth.client_id')),
+                'max' => ! config('site.closed') && config('services.max_bot.login_enabled') && filled(config('services.max_bot.token')),
             ],
             'city' => $city ? ['id' => $city->id, 'slug' => $city->slug, 'name' => $city->name, 'name_in' => $city->name_in] : null,
             'city_prompt' => fn () => $this->cityPrompt($request, $city instanceof City ? $city : null),
@@ -83,7 +83,10 @@ class HandleInertiaRequests extends Middleware
             'webpush' => fn () => filled(config('services.webpush.public_key')) ? [
                 'public_key' => (string) config('services.webpush.public_key'),
             ] : null,
-            'assistant' => fn () => app(AssistantSettings::class)->publicProps(),
+            'assistant' => fn () => [
+                ...app(AssistantSettings::class)->publicProps(),
+                ...(config('site.closed') && ! $user?->hasAnyAdminPermission() ? ['enabled' => false] : []),
+            ],
         ];
     }
 
