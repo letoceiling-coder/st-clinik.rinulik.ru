@@ -68,9 +68,9 @@ class CloseSiteToVisitors
 
     private function closed(Request $request): Response
     {
-        // Переход внутри Inertia: нужна полная загрузка страницы, а не окно с HTML поверх сайта.
-        if ($request->header('X-Inertia') && $request->isMethod('GET')) {
-            return Inertia::location($request->fullUrl());
+        // Запрос из Inertia: нужна полная загрузка страницы, а не окно с HTML поверх сайта.
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($request->isMethod('GET') ? $request->fullUrl() : url('/'));
         }
 
         if ($request->is('api/*') || $request->expectsJson()) {

@@ -57,6 +57,13 @@ class SiteClosedTest extends TestCase
         $this->actingAs($admin)->getJson('/api/v1/clinics')->assertOk();
     }
 
+    public function test_inertia_requests_get_a_full_reload_instead_of_a_modal(): void
+    {
+        $this->post('/city/moskva', [], ['X-Inertia' => 'true'])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', url('/'));
+    }
+
     public function test_open_site_is_unaffected(): void
     {
         config(['site.closed' => false]);

@@ -84,7 +84,14 @@ function UserMenu() {
     );
 }
 
+/** Сайт закрыт, а посетитель не администратор: разделы каталога ему недоступны. */
+function useRestricted(): boolean {
+    const { site_closed, auth } = usePage<SharedProps>().props;
+    return Boolean(site_closed) && !auth?.user?.is_admin;
+}
+
 function Footer() {
+    const restricted = useRestricted();
     const city = useCity();
     const { legal } = usePage<SharedProps>().props;
     const operator = legal?.operator;
@@ -103,35 +110,39 @@ function Footer() {
     return (
         <footer className="footer">
             <div className="container footer__grid">
-                <div className="footer__brand">
-                    <Logo animated={false} />
-                    <p className="text-sm text-muted">Сервис поиска стоматологических клиник и врачей по всей России. Сравнивайте цены, читайте проверенные отзывы и записывайтесь онлайн.</p>
-                </div>
-                <nav aria-label="Каталог">
-                    <h2 className="footer__title">Каталог</h2>
-                    <ul>
-                        <li><Link href={city.path('clinics')}>Клиники</Link></li>
-                        <li><Link href={city.path('doctors')}>Врачи</Link></li>
-                        <li><Link href={city.path('directions')}>Направления</Link></li>
-                        <li><Link href={city.path('prices')}>Цены на услуги</Link></li>
-                        <li><Link href={city.path('reviews')}>Отзывы</Link></li>
-                    </ul>
-                </nav>
-                <nav aria-label="Пользователям">
-                    <h2 className="footer__title">Пользователям</h2>
-                    <ul>
-                        <li><Link href="/favorites">Избранное</Link></li>
-                        <li><Link href="/compare">Сравнение</Link></li>
-                        <li><Link href="/about">О сервисе</Link></li>
-                    </ul>
-                </nav>
-                <nav aria-label="Клиникам и документы">
-                    <h2 className="footer__title">Клиникам</h2>
-                    <ul>
-                        <li><Link href="/for-clinics">Подключить клинику</Link></li>
-                        <li><Link href="/login">Кабинет клиники</Link></li>
-                    </ul>
-                </nav>
+                {restricted ? null : (
+                    <>
+                        <div className="footer__brand">
+                            <Logo animated={false} />
+                            <p className="text-sm text-muted">Сервис поиска стоматологических клиник и врачей по всей России. Сравнивайте цены, читайте проверенные отзывы и записывайтесь онлайн.</p>
+                        </div>
+                        <nav aria-label="Каталог">
+                            <h2 className="footer__title">Каталог</h2>
+                            <ul>
+                                <li><Link href={city.path('clinics')}>Клиники</Link></li>
+                                <li><Link href={city.path('doctors')}>Врачи</Link></li>
+                                <li><Link href={city.path('directions')}>Направления</Link></li>
+                                <li><Link href={city.path('prices')}>Цены на услуги</Link></li>
+                                <li><Link href={city.path('reviews')}>Отзывы</Link></li>
+                            </ul>
+                        </nav>
+                        <nav aria-label="Пользователям">
+                            <h2 className="footer__title">Пользователям</h2>
+                            <ul>
+                                <li><Link href="/favorites">Избранное</Link></li>
+                                <li><Link href="/compare">Сравнение</Link></li>
+                                <li><Link href="/about">О сервисе</Link></li>
+                            </ul>
+                        </nav>
+                        <nav aria-label="Клиникам и документы">
+                            <h2 className="footer__title">Клиникам</h2>
+                            <ul>
+                                <li><Link href="/for-clinics">Подключить клинику</Link></li>
+                                <li><Link href="/login">Кабинет клиники</Link></li>
+                            </ul>
+                        </nav>
+                    </>
+                )}
                 <nav aria-label="Документы">
                     <h2 className="footer__title">Документы</h2>
                     <ul>
@@ -178,6 +189,7 @@ export default function PublicLayout({ children, bare }: { children: ReactNode; 
     const [menu, setMenu] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const { url } = usePage();
+    const restricted = useRestricted();
 
     useClientSeo();
     useGuestSync();
@@ -204,6 +216,27 @@ export default function PublicLayout({ children, bare }: { children: ReactNode; 
         { href: '/favorites', label: 'Избранное', icon: 'heart', badge: favCount },
         { href: '/account', label: 'Профиль', icon: 'user' },
     ];
+
+    if (restricted) {
+        return (
+            <>
+                <a href="#main" className="skip-link">
+                    Перейти к содержимому
+                </a>
+                <header className="header">
+                    <div className="container header__row">
+                        <Logo />
+                    </div>
+                </header>
+                <main id="main" tabIndex={-1} className="main main--bare">
+                    {children}
+                </main>
+                <Footer />
+                <CookieConsentHost />
+                <ToastHost />
+            </>
+        );
+    }
 
     return (
         <LeadProvider>
