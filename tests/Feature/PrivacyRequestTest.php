@@ -47,6 +47,28 @@ class PrivacyRequestTest extends TestCase
         ]);
     }
 
+    public function test_staff_are_notified_without_personal_data(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'superadmin', 'status' => 'active'])->save();
+
+        $this->post(route('privacy-request.store'), [
+            'name' => 'Иван Петров',
+            'contact' => 'ivan@example.com',
+            'kind' => 'info',
+            'message' => 'Секретный текст обращения',
+            'consent' => true,
+        ])->assertRedirect();
+
+        Notification::assertSentTo($admin, PrivacyRequestNotification::class, function (PrivacyRequestNotification $notification) use ($admin): bool {
+            $mail = $notification->toMail($admin);
+            $text = $notification->toMax($admin).$mail->subject.implode(' ', $mail->introLines);
+
+            return ! str_contains($text, 'Иван') && ! str_contains($text, 'ivan@') && ! str_contains($text, 'Секретный');
+        });
+    }
+
     public function test_submit_without_consent_is_rejected(): void
     {
         $this->from(route('privacy-request.show'))

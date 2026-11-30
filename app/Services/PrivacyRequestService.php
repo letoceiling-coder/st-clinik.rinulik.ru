@@ -63,6 +63,12 @@ class PrivacyRequestService
             '/admin/privacy-requests',
         );
 
+        try {
+            Notification::send($this->handlers(), new PrivacyRequestNotification($request->id));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $email = trim((string) config('legal.requests_email'));
         if ($email !== '') {
             try {
@@ -79,5 +85,16 @@ class PrivacyRequestService
         }
 
         return $request;
+    }
+
+    /** @return Collection<int, User> те же сотрудники, что получают уведомление на сайте */
+    private function handlers(): Collection
+    {
+        return User::query()
+            ->whereNotIn('role', ['user', 'clinic_owner'])
+            ->where('status', 'active')
+            ->with('roleModel')
+            ->get()
+            ->filter(fn (User $user) => $user->hasPermission('admin.users'));
     }
 }

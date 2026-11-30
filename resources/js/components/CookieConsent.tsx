@@ -17,7 +17,8 @@ import {
 import type { SharedProps } from '@/lib/types';
 
 function consentVersion(props: SharedProps): string {
-    return props.legal?.consent_version ?? props.app.consent_version ?? '1';
+    // На страницах ошибок общих данных может не быть: без проверок вся страница становится пустой.
+    return props.legal?.consent_version ?? props.app?.consent_version ?? '1';
 }
 
 export function CookieConsentHost() {

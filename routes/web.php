@@ -580,3 +580,7 @@ Route::prefix('{city}')->group(function () {
     // ЧПУ по ТЗ п. 74: /moskva/implantaciya/ — направление или услуга. Маршрут обязан идти последним.
     Route::get('/{slug}', [CatalogController::class, 'slugPage'])->name('city.direction');
 });
+
+// Неизвестные адреса проходят через web-middleware: на странице ошибки есть общие данные,
+// а на закрытом сайте гость видит заглушку.
+Route::fallback(fn () => abort(404));

@@ -64,6 +64,15 @@ class SiteClosedTest extends TestCase
             ->assertHeader('X-Inertia-Location', url('/'));
     }
 
+    public function test_unknown_address_shows_the_stub_or_a_full_error_page(): void
+    {
+        $this->get('/no-such-page')->assertStatus(503)->assertSee('Сайт в разработке');
+
+        config(['site.closed' => false]);
+
+        $this->get('/no-such-page')->assertNotFound();
+    }
+
     public function test_open_site_is_unaffected(): void
     {
         config(['site.closed' => false]);

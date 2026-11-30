@@ -24,7 +24,7 @@ export default function Show({ kinds }: { kinds: KindOption[] }) {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.post('/privacy-request');
+        form.post('/privacy-request', { onSuccess: () => form.reset() });
     };
 
     return (
