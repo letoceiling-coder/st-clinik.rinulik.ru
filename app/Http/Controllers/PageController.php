@@ -22,10 +22,27 @@ class PageController extends Controller
             'page' => [
                 'slug' => $page->slug,
                 'title' => $page->title,
-                'html' => Str::markdown((string) $page->body, ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+                'html' => $this->labelTableCells(Str::markdown((string) $page->body, ['html_input' => 'strip', 'allow_unsafe_links' => false])),
                 'updated_at' => $page->updated_at?->toDateString(),
             ],
         ], $seoData);
+    }
+
+    /** Подписывает ячейки названием колонки: на телефоне строка таблицы показывается отдельным блоком. */
+    private function labelTableCells(string $html): string
+    {
+        return preg_replace_callback('~<table>.*?</table>~su', function (array $table): string {
+            preg_match_all('~<th(?:\s[^>]*)?>(.*?)</th>~su', $table[0], $headers);
+            $labels = array_map(fn (string $header) => e(html_entity_decode(strip_tags($header))), $headers[1]);
+
+            return preg_replace_callback('~<tr>.*?</tr>~su', function (array $row) use ($labels): string {
+                $column = 0;
+
+                return preg_replace_callback('~<td~', function () use (&$column, $labels): string {
+                    return '<td data-label="'.($labels[$column++] ?? '').'"';
+                }, $row[0]);
+            }, $table[0]);
+        }, $html) ?? $html;
     }
 
     public function tz(Seo $seo): Response

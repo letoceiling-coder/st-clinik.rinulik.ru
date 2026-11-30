@@ -1675,6 +1675,84 @@ a.page-btn:hover {
     font-weight: 600;
 }
 
+/* Таблицы в документах: на широком экране сетка, на телефоне — блок на каждую строку. */
+.prose table {
+    width: 100%;
+    margin: var(--space-4) 0 var(--space-6);
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-16);
+    overflow: hidden;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+}
+.prose th,
+.prose td {
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+}
+.prose th {
+    background: var(--color-surface-muted);
+    font-weight: 600;
+}
+.prose td {
+    border-top: 1px solid var(--color-border);
+}
+.prose th + th,
+.prose td + td {
+    border-left: 1px solid var(--color-border);
+}
+.prose td:first-child {
+    font-weight: 500;
+}
+@media (max-width: 640px) {
+    .prose table,
+    .prose tbody,
+    .prose tr,
+    .prose td {
+        display: block;
+    }
+    .prose table {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        overflow: visible;
+    }
+    /* Шапка остаётся доступной для экранных дикторов, но не занимает место. */
+    .prose thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .prose tr {
+        margin-bottom: var(--space-3);
+        padding: var(--space-2) 0;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-16);
+    }
+    .prose td {
+        border: 0;
+        padding: var(--space-2) var(--space-4);
+    }
+    .prose td + td {
+        border-left: 0;
+    }
+    .prose td::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--color-muted);
+        font-size: var(--fs-xs);
+        font-weight: 500;
+    }
+}
+
 /* ---------- Фото (локальные демо-ассеты) ---------- */
 .demo-photo {
     position: relative;
