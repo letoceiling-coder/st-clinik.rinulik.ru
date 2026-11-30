@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\PrivacyRequest;
 use App\Models\User;
+use App\Notifications\PrivacyRequestNotification;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PrivacyRequestTest extends TestCase

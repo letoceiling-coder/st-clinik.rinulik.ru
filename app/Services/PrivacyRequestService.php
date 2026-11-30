@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Models\PrivacyRequest;
 use App\Models\User;
+use App\Notifications\PrivacyRequestNotification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
