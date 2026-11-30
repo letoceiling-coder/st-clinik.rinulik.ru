@@ -4517,7 +4517,8 @@
 .cookie__body { flex: 1; display: grid; gap: 12px; min-width: 0; }
 .cookie__title { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 .cookie__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cookie__actions .btn { flex: 1 1 140px; justify-content: center; min-width: 0; }
+/* Ширина кнопки не меньше её текста: что не помещается в ряд, переносится на следующий. */
+.cookie__actions .btn { flex: 1 1 auto; justify-content: center; }
 .cookie-dialog__footer { width: 100%; justify-content: flex-end; gap: 8px; }
 .purchase-offer-notice { margin: 8px 0 0; }
 @media (max-width: 768px) {

@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
                 'consent_version' => (string) config('legal.consent_version'),
                 'yandex_maps_key' => app(IntegrationSettings::class)->valueForConfigPath('services.yandex.maps_api_key'),
             ],
+            'site_closed' => (bool) config('site.closed'),
             'legal' => ['operator' => config('legal.operator'), 'consent_version' => config('legal.consent_version')],
             'demo' => fn () => $this->offerDemo($request) ?? (is_array($demoPersona) ? [
                 'mode' => $demoMode,
