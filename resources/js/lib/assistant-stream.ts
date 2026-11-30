@@ -26,7 +26,7 @@ function parseSseBlock(block: string): { event: string; data: string } | null {
 
 export async function postAssistantMessageStream(
     url: string,
-    body: { message: string; conversation_id: string | null },
+    body: { message: string; conversation_id: string | null; consent?: boolean },
     headers: Record<string, string>,
     onChunk: (text: string) => void,
 ): Promise<AssistantReplyPayload> {

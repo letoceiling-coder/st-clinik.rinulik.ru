@@ -273,6 +273,15 @@ class MaxBotWebhookTest extends TestCase
         ]);
     }
 
+    public function test_blank_webhook_secret_rejected_in_production(): void
+    {
+        Config::set('services.max_bot.webhook_secret', '');
+        $this->app->detectEnvironment(fn (): string => 'production');
+
+        $this->post('/webhooks/max', ['update_type' => 'bot_started'])
+            ->assertForbidden();
+    }
+
     /** @return array{0: User, 1: Clinic} */
     private function ownerAndClinic(): array
     {

@@ -1,7 +1,8 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import Icon from '@/components/Icon';
+import { Check } from '@/components/ui/Fields';
 import AssistantLeadPanel, { clinicChoicesFromMessages } from '@/components/AssistantLeadPanel';
 import { postAssistantMessageStream } from '@/lib/assistant-stream';
 import { AnalyticsEvents, trackAnalyticsEvent } from '@/lib/analytics';
@@ -21,6 +22,7 @@ interface StoredChat {
     conversationId: string | null;
     messages: Msg[];
     quickReplies: string[];
+    chatConsentAccepted?: boolean;
 }
 
 function loadChat(): StoredChat | null {
@@ -123,6 +125,8 @@ export default function AssistantWidget() {
     const panelRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const [quickReplies, setQuickReplies] = useState<string[]>([]);
+    const [chatConsentChecked, setChatConsentChecked] = useState(false);
+    const [chatConsentAccepted, setChatConsentAccepted] = useState(false);
 
     const [restored, setRestored] = useState(false);
 
@@ -132,15 +136,16 @@ export default function AssistantWidget() {
             setMessages(stored.messages);
             setConversationId(stored.conversationId);
             setQuickReplies(stored.quickReplies ?? []);
+            setChatConsentAccepted(Boolean(stored.chatConsentAccepted));
         }
         setRestored(true);
     }, []);
 
     useEffect(() => {
         if (restored && messages.some((m) => m.role === 'user')) {
-            saveChat({ conversationId, messages, quickReplies });
+            saveChat({ conversationId, messages, quickReplies, chatConsentAccepted });
         }
-    }, [restored, conversationId, messages, quickReplies]);
+    }, [restored, conversationId, messages, quickReplies, chatConsentAccepted]);
 
     const startNewChat = (): void => {
         clearChat();
@@ -148,6 +153,8 @@ export default function AssistantWidget() {
         setQuickReplies([]);
         setShowLead(false);
         setInput('');
+        setChatConsentChecked(false);
+        setChatConsentAccepted(false);
         setMessages(assistant?.greeting ? [{ role: 'assistant', text: assistant.greeting }] : []);
     };
 
@@ -202,6 +209,9 @@ export default function AssistantWidget() {
             if (!trimmed || busy) {
                 return;
             }
+            if (!chatConsentAccepted && !chatConsentChecked) {
+                return;
+            }
             setInput('');
             setShowLead(false);
             setQuickReplies([]);
@@ -209,11 +219,16 @@ export default function AssistantWidget() {
             setBusy(true);
             try {
                 const headers = { 'X-XSRF-TOKEN': xsrfToken() };
+                const payload = {
+                    message: trimmed,
+                    conversation_id: conversationId,
+                    ...(chatConsentAccepted ? {} : { consent: true }),
+                };
                 if (streamResponses) {
                     setMessages((m) => [...m, { role: 'assistant', text: '' }]);
                     const data = await postAssistantMessageStream(
                         '/api/v1/assistant/message/stream',
-                        { message: trimmed, conversation_id: conversationId },
+                        payload,
                         headers,
                         (piece) => {
                             setMessages((m) => {
@@ -230,6 +245,7 @@ export default function AssistantWidget() {
                     if (data.conversation_id) {
                         setConversationId(data.conversation_id);
                     }
+                    setChatConsentAccepted(true);
                     setMessages((m) => {
                         const copy = [...m];
                         const last = copy[copy.length - 1];
@@ -255,7 +271,7 @@ export default function AssistantWidget() {
                             'Content-Type': 'application/json',
                             ...headers,
                         },
-                        body: JSON.stringify({ message: trimmed, conversation_id: conversationId }),
+                        body: JSON.stringify(payload),
                     });
                     const data = (await res.json()) as {
                         reply?: string;
@@ -270,6 +286,7 @@ export default function AssistantWidget() {
                     if (data.conversation_id) {
                         setConversationId(data.conversation_id);
                     }
+                    setChatConsentAccepted(true);
                     setMessages((m) => [
                         ...m,
                         {
@@ -293,7 +310,7 @@ export default function AssistantWidget() {
                 setBusy(false);
             }
         },
-        [busy, conversationId, streamResponses],
+        [busy, chatConsentAccepted, chatConsentChecked, conversationId, streamResponses],
     );
 
     if (!assistant?.enabled) {
@@ -384,11 +401,38 @@ export default function AssistantWidget() {
                 {!showLead && chips.length ? (
                     <div className="assistant-panel__chips">
                         {chips.slice(0, 4).map((s) => (
-                            <button key={s} type="button" className="assistant-chip" disabled={busy} onClick={() => void send(s)}>
+                            <button
+                                key={s}
+                                type="button"
+                                className="assistant-chip"
+                                disabled={busy || (!chatConsentAccepted && !chatConsentChecked)}
+                                onClick={() => void send(s)}
+                            >
                                 {s}
                             </button>
                         ))}
                     </div>
+                ) : null}
+
+                {!showLead && !chatConsentAccepted ? (
+                    <Check
+                        className="assistant-panel__consent"
+                        checked={chatConsentChecked}
+                        onChange={(e) => setChatConsentChecked(e.target.checked)}
+                        label={
+                            <>
+                                Я согласен на обработку персональных данных (
+                                <Link href="/consent" className="link" target="_blank" rel="noopener noreferrer">
+                                    согласие
+                                </Link>
+                                ,{' '}
+                                <Link href="/privacy" className="link" target="_blank" rel="noopener noreferrer">
+                                    политика
+                                </Link>
+                                ). Сообщения чата обрабатываются сервисом искусственного интеллекта, в том числе за пределами России. Не указывайте имя, телефон, диагнозы и другие личные сведения.
+                            </>
+                        }
+                    />
                 ) : null}
 
                 {!showLead ? (
@@ -416,7 +460,12 @@ export default function AssistantWidget() {
                             enterKeyHint="send"
                             autoComplete="off"
                         />
-                        <button type="submit" className="assistant-panel__send" aria-label="Отправить" disabled={busy || !input.trim()}>
+                        <button
+                            type="submit"
+                            className="assistant-panel__send"
+                            aria-label="Отправить"
+                            disabled={busy || !input.trim() || (!chatConsentAccepted && !chatConsentChecked)}
+                        >
                             <Icon name="arrow-up" size={20} strokeWidth={2.4} />
                         </button>
                     </form>

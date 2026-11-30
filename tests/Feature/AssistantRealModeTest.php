@@ -91,6 +91,7 @@ class AssistantRealModeTest extends TestCase
         $response = $this->postJson('/api/v1/assistant/message', [
             'message' => 'имплантация',
             'conversation_id' => $foreign->public_id,
+            'consent' => true,
         ])->assertOk();
 
         $this->assertNotSame($foreign->public_id, $response->json('conversation_id'));
@@ -99,7 +100,7 @@ class AssistantRealModeTest extends TestCase
 
     public function test_own_conversation_continues_within_the_session(): void
     {
-        $first = $this->postJson('/api/v1/assistant/message', ['message' => 'имплантация'])->assertOk();
+        $first = $this->postJson('/api/v1/assistant/message', ['message' => 'имплантация', 'consent' => true])->assertOk();
         $id = $first->json('conversation_id');
 
         $this->postJson('/api/v1/assistant/message', ['message' => 'а детский?', 'conversation_id' => $id])
@@ -146,7 +147,7 @@ class AssistantRealModeTest extends TestCase
             ]]]]]])
             ->push(['choices' => [['message' => ['role' => 'assistant', 'content' => "**Клиника Улыбка** — рейтинг 4,5.\n- рядом с метро"]]]]);
 
-        $response = $this->postJson('/api/v1/assistant/message', ['message' => 'посоветуйте клинику'])
+        $response = $this->postJson('/api/v1/assistant/message', ['message' => 'посоветуйте клинику', 'consent' => true])
             ->assertOk()
             ->assertJson(['mock' => false]);
 

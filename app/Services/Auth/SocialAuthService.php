@@ -159,8 +159,8 @@ class SocialAuthService
             'name' => $profile->name ?: 'Пользователь',
             'email' => $email,
             'phone' => $profile->phone,
-            'consent_at' => now(),
-            'consent_version' => '2026-10',
+            'consent_at' => null,
+            'consent_version' => null,
             'email_verified_at' => $profile->emailVerified && str_contains($email, '@') && ! str_ends_with($email, '.local') ? now() : null,
         ]);
         $user->forceFill(['role' => 'user', 'status' => 'active'])->save();

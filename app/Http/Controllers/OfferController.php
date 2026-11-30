@@ -15,6 +15,7 @@ use App\Models\UserNotification;
 use App\Repositories\Contracts\ReviewRepository;
 use App\Rules\RussianPhone;
 use App\Services\Audit;
+use App\Services\ConsentRecorder;
 use App\Services\Monetization\MonetizationSettings;
 use App\Services\Offers\DemoSession;
 use App\Services\Offers\OfferRenderer;
@@ -229,6 +230,7 @@ class OfferController extends Controller
             'consent_at' => now(),
             'ip_hash' => hash('sha256', (string) $request->ip().config('app.key')),
         ]);
+        app(ConsentRecorder::class)->record('offer_apply', $application, $request->user(), 'offer_form');
         $offer->update(['status' => in_array($offer->status, ['connected', 'revoked'], true) ? $offer->status : 'applied']);
         $offers->advanceRecipients($offer, 'replied');
 

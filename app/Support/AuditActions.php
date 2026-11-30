@@ -125,6 +125,7 @@ final class AuditActions
         'post.created' => 'Создана публикация',
         'post.updated' => 'Изменена публикация',
         'post.deleted' => 'Удалена публикация',
+        'privacy_request.resolved' => 'Обращение о персональных данных обработано',
         'promotion.order.approved' => 'Заказ продвижения одобрен',
         'promotion.order.rejected' => 'Заказ продвижения отклонён',
         'promotion.product.created' => 'Создан продукт продвижения',

@@ -53,7 +53,7 @@ export default function MobileMenu({ isActive, favorites, compare }: { isActive:
     const service: Item[] = [
         { href: '/for-clinics', label: 'Для клиник', icon: 'award' },
         { href: '/about', label: 'О сервисе', icon: 'info' },
-        { href: '/review-rules', label: 'Правила отзывов', icon: 'shield' },
+        { href: '/cookies', label: 'Политика cookie', icon: 'cookie' },
     ];
 
     return (

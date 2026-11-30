@@ -48,14 +48,7 @@ class NotificationPreferenceService
     private function defaultChannels(User $user, string $eventKey): array
     {
         if ($eventKey === NotificationEvents::PLATFORM_MARKETING) {
-            $channels = [];
-            foreach ([NotificationSubscription::CHANNEL_EMAIL, NotificationSubscription::CHANNEL_MAX, NotificationSubscription::CHANNEL_VK, NotificationSubscription::CHANNEL_WEB_PUSH] as $channel) {
-                if ($this->channelAvailable($user, $channel)) {
-                    $channels[] = $channel;
-                }
-            }
-
-            return $channels;
+            return [];
         }
 
         $channels = ['in_app'];

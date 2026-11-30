@@ -10,6 +10,7 @@ use App\Services\Assistant\AssistantChatService;
 use App\Services\Assistant\AssistantLeadService;
 use App\Services\Assistant\AssistantSettings;
 use App\Services\Assistant\AssistantSseStream;
+use App\Services\ConsentRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -29,9 +30,17 @@ class AssistantController extends Controller
         $data = $request->validate([
             'message' => ['required', 'string', 'max:2000'],
             'conversation_id' => ['nullable', 'uuid'],
+            'consent' => ['sometimes', 'boolean'],
         ]);
 
-        $payload = $this->respond($request, $settings, $chat, $data['message'], $this->ownedConversationId($request, $data['conversation_id'] ?? null));
+        $payload = $this->respond(
+            $request,
+            $settings,
+            $chat,
+            $data['message'],
+            $this->ownedConversationId($request, $data['conversation_id'] ?? null),
+            filter_var($data['consent'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        );
 
         return response()->json($payload);
     }
@@ -47,12 +56,14 @@ class AssistantController extends Controller
         $data = $request->validate([
             'message' => ['required', 'string', 'max:2000'],
             'conversation_id' => ['nullable', 'uuid'],
+            'consent' => ['sometimes', 'boolean'],
         ]);
 
         $message = $data['message'];
         $publicId = $this->ownedConversationId($request, $data['conversation_id'] ?? null);
+        $consentGranted = filter_var($data['consent'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        return response()->stream(function () use ($request, $chat, $message, $publicId): void {
+        return response()->stream(function () use ($request, $chat, $message, $publicId, $consentGranted): void {
             $write = static function (string $chunk): void {
                 echo $chunk;
             };
@@ -66,6 +77,7 @@ class AssistantController extends Controller
                     static function (string $piece) use ($write): void {
                         AssistantSseStream::event($write, 'chunk', ['text' => $piece]);
                     },
+                    $consentGranted,
                 );
                 $this->rememberConversation($request, $payload['conversation_id']);
                 $request->session()->save();
@@ -118,6 +130,12 @@ class AssistantController extends Controller
         $sameIp = $conversation->ip_hash !== null && $conversation->ip_hash === hash('sha256', (string) $request->ip());
         abort_unless($ownedInSession || $ownedByUser || $sameIp, 403);
 
+        if (! app(ConsentRecorder::class)->hasActive('assistant_chat', $conversation)) {
+            throw ValidationException::withMessages([
+                'consent' => 'Сначала подтвердите согласие на обработку данных в чате ассистента.',
+            ]);
+        }
+
         $result = $assistantLeads->create($conversation, $data, $request->user());
 
         return response()->json([
@@ -136,9 +154,9 @@ class AssistantController extends Controller
      *     mock: bool
      * }
      */
-    private function respond(Request $request, AssistantSettings $settings, AssistantChatService $chat, string $message, ?string $publicId): array
+    private function respond(Request $request, AssistantSettings $settings, AssistantChatService $chat, string $message, ?string $publicId, bool $consentGranted = false): array
     {
-        $payload = $this->buildPayload($request, $chat, $message, $publicId);
+        $payload = $this->buildPayload($request, $chat, $message, $publicId, $consentGranted);
         $this->rememberConversation($request, $payload['conversation_id']);
 
         return $payload;
@@ -184,7 +202,7 @@ class AssistantController extends Controller
      *     mock: bool
      * }
      */
-    private function buildPayload(Request $request, AssistantChatService $chat, string $message, ?string $publicId): array
+    private function buildPayload(Request $request, AssistantChatService $chat, string $message, ?string $publicId, bool $consentGranted = false): array
     {
         $ipHash = hash('sha256', (string) $request->ip());
 
@@ -195,6 +213,7 @@ class AssistantController extends Controller
             publicConversationId: is_string($publicId) ? $publicId : null,
             channel: 'web',
             ipHash: $ipHash,
+            chatConsentGranted: $consentGranted,
         );
     }
 
@@ -214,6 +233,7 @@ class AssistantController extends Controller
         string $message,
         ?string $publicId,
         callable $onDelta,
+        bool $consentGranted = false,
     ): array {
         $ipHash = hash('sha256', (string) $request->ip());
 
@@ -225,6 +245,7 @@ class AssistantController extends Controller
             publicConversationId: is_string($publicId) ? $publicId : null,
             channel: 'web',
             ipHash: $ipHash,
+            chatConsentGranted: $consentGranted,
         );
     }
 }

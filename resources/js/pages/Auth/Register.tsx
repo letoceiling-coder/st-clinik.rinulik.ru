@@ -4,6 +4,7 @@ import { SocialOAuthButtons } from '@/components/auth/SocialOAuthButtons';
 import { AnalyticsEvents, trackAnalyticsEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
 import { Check, PhoneField, TextField } from '@/components/ui/Fields';
+import { PersonalDataConsentLabel } from '@/components/ui/PersonalDataConsentLabel';
 
 export default function Register() {
     const form = useForm({ name: '', email: '', phone: '', password: '', password_confirmation: '', consent: false });
@@ -31,18 +32,7 @@ export default function Register() {
                 checked={form.data.consent}
                 onChange={(e) => form.setData('consent', e.target.checked)}
                 error={form.errors.consent}
-                label={
-                    <>
-                        Согласен на обработку персональных данных (
-                        <Link href="/consent" className="link">
-                            согласие
-                        </Link>
-                        ) и принимаю{' '}
-                        <Link href="/privacy" className="link">
-                            политику конфиденциальности
-                        </Link>
-                    </>
-                }
+                label={<PersonalDataConsentLabel />}
             />
             <Button type="submit" block size="lg" loading={form.processing}>
                 Создать аккаунт

@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
+import { PersonalDataConsentLabel } from '@/components/ui/PersonalDataConsentLabel';
 import { Check, PhoneField, SelectField, TextArea, TextField } from '@/components/ui/Fields';
 import type { SharedProps } from '@/lib/types';
 
@@ -130,9 +131,13 @@ export default function AssistantLeadPanel({
             <TextArea label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={300} />
             <Check
                 label={
-                    broadcast
-                        ? 'Согласие: контакты будут переданы нескольким клиникам города для обратного звонка'
-                        : 'Согласие на обработку персональных данных'
+                    broadcast ? (
+                        <>
+                            <PersonalDataConsentLabel suffix=" Контакты будут переданы нескольким клиникам города для обратного звонка." />
+                        </>
+                    ) : (
+                        <PersonalDataConsentLabel />
+                    )
                 }
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}

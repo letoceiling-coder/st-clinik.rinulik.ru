@@ -18,6 +18,13 @@ class TzPageTest extends TestCase
         $this->seed(FoundationSeeder::class);
     }
 
+    public function test_tz_page_returns_404_when_demo_disabled_and_guest(): void
+    {
+        config(['demo.enabled' => false]);
+
+        $this->get(route('tz'))->assertNotFound();
+    }
+
     public function test_tz_page_renders_markdown_document(): void
     {
         config(['demo.enabled' => true]);

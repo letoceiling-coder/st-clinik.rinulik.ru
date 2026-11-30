@@ -6,6 +6,7 @@ import { CatalogLayout, useCatalog } from '@/components/Catalog';
 import { EmptyState, Breadcrumbs, Pagination } from '@/components/ui/Misc';
 import { Button } from '@/components/ui/Button';
 import { useCity } from '@/lib/city';
+import { hasFunctionalConsent } from '@/lib/cookie-consent';
 import { clinicsWord, cx } from '@/lib/format';
 import YandexMap from '@/components/YandexMap';
 import type { ClinicCardData, Crumb, Flat, FilterOptions, MapClinicPoint, Paginated, SharedProps } from '@/lib/types';
@@ -45,7 +46,7 @@ export default function ClinicsIndex({ clinics, recommended_clinics, banner_cata
     const [isDesktop, setIsDesktop] = useState(false);
     useEffect(() => {
         try {
-            if (window.localStorage.getItem(VIEW_KEY) === 'grid') {
+            if (hasFunctionalConsent() && window.localStorage.getItem(VIEW_KEY) === 'grid') {
                 setView('grid');
             }
         } catch {
@@ -61,7 +62,9 @@ export default function ClinicsIndex({ clinics, recommended_clinics, banner_cata
     const changeView = (next: 'list' | 'grid'): void => {
         setView(next);
         try {
-            window.localStorage.setItem(VIEW_KEY, next);
+            if (hasFunctionalConsent()) {
+                window.localStorage.setItem(VIEW_KEY, next);
+            }
         } catch {
             /* ignore */
         }

@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useCallback, useState, type MouseEvent } from 'react';
 
 type Provider = 'yandex' | 'vk' | 'max';
@@ -69,6 +69,18 @@ export function SocialOAuthButtons({
                     ))}
                 </div>
             </div>
+
+            <p className="text-xs text-muted text-center">
+                При входе через соцсеть действуют{' '}
+                <Link href="/terms" className="link" target="_blank" rel="noopener noreferrer">
+                    условия
+                </Link>{' '}
+                и{' '}
+                <Link href="/privacy" className="link" target="_blank" rel="noopener noreferrer">
+                    политика
+                </Link>
+                . Согласие на обработку персональных данных запрашивается отдельно при отправке заявок.
+            </p>
 
             {busy && (
                 <div className="oauth-busy" role="dialog" aria-modal="true" aria-labelledby="oauth-busy-title">

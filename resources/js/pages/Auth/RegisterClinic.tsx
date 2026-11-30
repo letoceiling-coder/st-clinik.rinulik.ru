@@ -2,6 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Check, PhoneField, TextField } from '@/components/ui/Fields';
+import { PersonalDataConsentLabel } from '@/components/ui/PersonalDataConsentLabel';
 import { Alert } from '@/components/ui/Misc';
 
 interface OfferPreview {
@@ -75,7 +76,7 @@ export default function RegisterClinic({ offer = null, claim = null }: Props) {
                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
                 error={form.errors.password_confirmation}
             />
-            <Check checked={form.data.consent} onChange={(e) => form.setData('consent', e.target.checked)} error={form.errors.consent} label="Согласие на обработку персональных данных" />
+            <Check checked={form.data.consent} onChange={(e) => form.setData('consent', e.target.checked)} error={form.errors.consent} label={<PersonalDataConsentLabel />} />
             <Button type="submit" block loading={form.processing} disabled={Boolean(offer && !offer.claimable)}>
                 {claimMode ? 'Зарегистрироваться и забрать черновик' : catalogMode ? 'Зарегистрироваться' : 'Оставить заявку и открыть кабинет'}
             </Button>

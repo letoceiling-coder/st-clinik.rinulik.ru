@@ -18,7 +18,7 @@ class AssistantStreamTest extends TestCase
 
     public function test_assistant_stream_returns_sse_done_event(): void
     {
-        $response = $this->post('/api/v1/assistant/message/stream', ['message' => 'как записаться']);
+        $response = $this->post('/api/v1/assistant/message/stream', ['message' => 'как записаться', 'consent' => true]);
 
         $response->assertOk();
         $body = $response->streamedContent();

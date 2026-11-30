@@ -277,9 +277,18 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                         clinic_follow.subscribed ? (
                             <p className="text-sm text-muted">Вы подписаны на новости и акции этой клиники.</p>
                         ) : (
-                            <Button variant="outline" block onClick={() => router.post(`/clinics/${clinic.slug}/follow`)}>
-                                Подписаться на новости и акции
-                            </Button>
+                            <>
+                                <Button variant="outline" block onClick={() => router.post(`/clinics/${clinic.slug}/follow`)}>
+                                    Подписаться на новости и акции
+                                </Button>
+                                <p className="text-xs text-muted">
+                                    Подписываясь, вы соглашаетесь получать новости и акции клиники (
+                                    <Link href="/marketing-consent" className="link" target="_blank" rel="noopener noreferrer">
+                                        согласие
+                                    </Link>
+                                    ).
+                                </p>
+                            </>
                         )
                     ) : null}
                     <ClinicFeatures clinic={clinic} limit={8} />

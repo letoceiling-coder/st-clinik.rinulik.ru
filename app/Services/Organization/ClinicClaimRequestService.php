@@ -7,6 +7,7 @@ use App\Models\ClinicClaimRequest;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Audit;
+use App\Services\ConsentRecorder;
 use App\Services\Monetization\ClinicTrialService;
 use App\Services\PlatformStaffNotifier;
 use Illuminate\Http\UploadedFile;
@@ -24,6 +25,7 @@ class ClinicClaimRequestService
         private readonly OrganizationClaimService $claims,
         private readonly ClinicTrialService $trials,
         private readonly PlatformStaffNotifier $staff,
+        private readonly ConsentRecorder $consents,
     ) {}
 
     public function pendingFor(Clinic $clinic, User $user): ?ClinicClaimRequest
@@ -76,6 +78,8 @@ class ClinicClaimRequestService
             ]);
         });
 
+        $this->consents->record('clinic_claim', $request, $user, 'document');
+
         Audit::log('clinic.claim_requested', $clinic, ['user_id' => $user->id, 'request_id' => $request->id]);
         if ($previous === null) {
             $this->staff->notify(
@@ -93,6 +97,7 @@ class ClinicClaimRequestService
     /** Код из SMS на номер карточки подтверждает, что заявитель — сама клиника: права передаются без модератора. */
     public function claimBySms(Clinic $clinic, User $user): void
     {
+        $this->consents->record('clinic_claim', $clinic, $user, 'sms');
         $this->claims->claimClinic($clinic, $user);
         $this->afterTransfer($clinic->fresh(['organization']), $user);
         $this->closeOthers($clinic, null, 'Права на карточку подтверждены по SMS.');

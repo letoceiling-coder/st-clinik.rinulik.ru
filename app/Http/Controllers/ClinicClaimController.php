@@ -132,10 +132,12 @@ class ClinicClaimController extends Controller
             'code' => ['required', 'string', 'max:10'],
             'authority' => ['accepted'],
             'agreement' => ['accepted'],
+            'consent' => ['accepted'],
         ], [
             'code.required' => 'Введите код из SMS.',
             'authority.accepted' => 'Подтвердите, что уполномочены представлять клинику.',
             'agreement.accepted' => 'Нужно принять соглашение с клиникой.',
+            'consent.accepted' => 'Необходимо согласие на обработку персональных данных.',
         ]);
 
         $user = $request->user();

@@ -151,8 +151,8 @@ class ClinicClaimTest extends TestCase
         $this->actingAs($user)->post('/clinics/ulybka-lenina/claim/code')->assertSessionHas('success');
         preg_match('/(\d{6})/', $sent[0], $m);
 
-        $this->actingAs($user)->post('/clinics/ulybka-lenina/claim/sms', ['code' => '000000', 'authority' => true, 'agreement' => true])->assertSessionHasErrors('code');
-        $this->actingAs($user)->post('/clinics/ulybka-lenina/claim/sms', ['code' => $m[1], 'authority' => true, 'agreement' => true])
+        $this->actingAs($user)->post('/clinics/ulybka-lenina/claim/sms', ['code' => '000000', 'authority' => true, 'agreement' => true, 'consent' => true])->assertSessionHasErrors('code');
+        $this->actingAs($user)->post('/clinics/ulybka-lenina/claim/sms', ['code' => $m[1], 'authority' => true, 'agreement' => true, 'consent' => true])
             ->assertRedirect(route('cabinet.dashboard'));
 
         $this->assertSame($user->id, $this->clinic->organization->fresh()->owner_id);

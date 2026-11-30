@@ -30,8 +30,6 @@ class AppointmentBookingService
 {
     public const DEFAULT_DURATION_MINUTES = 30;
 
-    public const CONSENT_VERSION = '2026-10';
-
     public const SLOT_TAKEN = 'Это время только что заняли. Выберите другое — список слотов обновлён.';
 
     /** @var array<string, string> */
@@ -84,10 +82,11 @@ class AppointmentBookingService
                     'source' => 'online',
                     'notes' => $data['notes'] ?? null,
                     'consent_at' => now(),
-                    'consent_version' => self::CONSENT_VERSION,
+                    'consent_version' => config('legal.consent_version'),
                     'ip_hash' => hash('sha256', (request()->ip() ?? '').config('app.key')),
                 ]);
                 $this->record($appointment, null, 'new', $user, 'patient');
+                app(ConsentRecorder::class)->record('booking', $appointment, $user, 'online');
 
                 return $appointment;
             });

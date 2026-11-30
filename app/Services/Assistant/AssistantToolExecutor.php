@@ -13,7 +13,9 @@ use App\Models\Service;
 use App\Models\Specialty;
 use App\Repositories\Contracts\ClinicRepository;
 use App\Repositories\Filters\ClinicFilters;
+use App\Services\ConsentRecorder;
 use App\Services\SlotAvailabilityService;
+use App\Support\PersonalDataMasker;
 use App\Support\Text;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -91,6 +93,13 @@ class AssistantToolExecutor
             return json_encode(['error' => 'no_conversation'], JSON_UNESCAPED_UNICODE);
         }
 
+        if (! app(ConsentRecorder::class)->hasActive('assistant_chat', $conversation)) {
+            return json_encode([
+                'error' => 'consent_required',
+                'message' => 'Нужно явное согласие на обработку персональных данных (кнопка в чате или подтверждение пользователя).',
+            ], JSON_UNESCAPED_UNICODE);
+        }
+
         if (! filter_var($arguments['consent'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             return json_encode([
                 'error' => 'consent_required',
@@ -98,10 +107,12 @@ class AssistantToolExecutor
             ], JSON_UNESCAPED_UNICODE);
         }
 
+        $masker = app()->bound(PersonalDataMasker::class) ? app(PersonalDataMasker::class) : new PersonalDataMasker;
+
         try {
             $payload = [
-                'name' => (string) ($arguments['name'] ?? ''),
-                'phone' => (string) ($arguments['phone'] ?? ''),
+                'name' => $masker->unmask((string) ($arguments['name'] ?? '')),
+                'phone' => $masker->unmask((string) ($arguments['phone'] ?? '')),
                 'comment' => $arguments['comment'] ?? null,
                 'broadcast' => filter_var($arguments['broadcast'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'consent' => true,

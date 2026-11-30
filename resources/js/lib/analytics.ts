@@ -13,10 +13,13 @@ export const AnalyticsEvents = {
     assistantOpen: 'assistant_open',
 } as const;
 
+import { hasAnalyticsConsent } from './cookie-consent';
+
 declare global {
     interface Window {
         ym?: (counterId: number, action: string, ...args: unknown[]) => void;
         ymCounterId?: number;
+        ymWebvisor?: boolean;
     }
 }
 
@@ -28,10 +31,19 @@ function xsrfToken(): string {
 
 function sessionId(): string {
     const key = 'st_analytics_sid';
-    let id = sessionStorage.getItem(key);
+    let id: string | null = null;
+    try {
+        id = sessionStorage.getItem(key);
+    } catch {
+        /* ignore */
+    }
     if (!id) {
         id = crypto.randomUUID();
-        sessionStorage.setItem(key, id);
+        try {
+            sessionStorage.setItem(key, id);
+        } catch {
+            /* ignore */
+        }
     }
 
     return id;
@@ -40,6 +52,9 @@ function sessionId(): string {
 /** Событие воронки: таблица analytics_events + цель Яндекс.Метрики (если счётчик подключён). */
 export function trackAnalyticsEvent(event: string, meta?: Record<string, unknown>, citySlug?: string | null): void {
     if (typeof window === 'undefined') {
+        return;
+    }
+    if (!hasAnalyticsConsent()) {
         return;
     }
 

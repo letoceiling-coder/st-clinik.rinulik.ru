@@ -10,6 +10,7 @@ use App\Models\OrganizationStaff;
 use App\Models\User;
 use App\Rules\RussianPhone;
 use App\Services\Audit;
+use App\Services\ConsentRecorder;
 use App\Services\Organization\OrganizationClaimService;
 use App\Services\Seo;
 use Illuminate\Auth\Events\Registered;
@@ -88,7 +89,7 @@ class RegisterClinicController extends Controller
             'phone' => $data['phone'] ?? null,
             'password' => $data['password'],
             'consent_at' => now(),
-            'consent_version' => '2026-10',
+            'consent_version' => config('legal.consent_version'),
         ]);
         $user->forceFill(['role' => 'clinic_owner', 'status' => 'active']);
 
@@ -96,6 +97,7 @@ class RegisterClinicController extends Controller
             $offer = Offer::findByToken($data['offer_token']);
             abort_unless($offer, 404);
             $user->save();
+            app(ConsentRecorder::class)->record('clinic_registration', $user, $user, 'offer_claim');
             // Клиника передаётся только после подтверждения email и принятия соглашения на странице подключения.
             event(new Registered($user));
             Auth::login($user);
@@ -110,6 +112,7 @@ class RegisterClinicController extends Controller
         if ($claimClinic !== null) {
             // Организация уже есть в каталоге: создаём только аккаунт, права — после подтверждения e-mail и проверки.
             $user->save();
+            app(ConsentRecorder::class)->record('clinic_registration', $user, $user, 'catalog_claim');
             event(new Registered($user));
             Auth::login($user);
             $request->session()->regenerate();
@@ -122,6 +125,7 @@ class RegisterClinicController extends Controller
 
         $organization = DB::transaction(function () use ($user, $data): Organization {
             $user->save();
+            app(ConsentRecorder::class)->record('clinic_registration', $user, $user, 'new_organization');
 
             $organization = Organization::query()->create([
                 'owner_id' => $user->id,

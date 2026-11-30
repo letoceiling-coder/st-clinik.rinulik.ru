@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
+use App\Models\AnalyticsEvent;
 use App\Models\Appointment;
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
 use App\Models\Clinic;
 use App\Models\Doctor;
 use App\Models\HistoryEntry;
 use App\Models\Lead;
+use App\Models\MaxUser;
 use App\Models\NotificationDelivery;
 use App\Models\Review;
 use App\Models\User;
@@ -243,8 +247,7 @@ class AccountController extends Controller
         abort_if($user->role !== 'user', 403, 'Аккаунт сотрудника удаляется администратором.');
 
         Audit::log('account.deleted', $user, ['email_hash' => hash('sha256', $user->email)]);
-        Lead::where('user_id', $user->id)->update(['name' => 'Удалено', 'phone' => '—', 'comment' => null, 'user_id' => null]);
-        Review::where('user_id', $user->id)->update(['author_name' => 'Пациент', 'user_id' => null]);
+        DB::transaction(fn () => $this->eraseUserPersonalData($user));
 
         Auth::logout();
         $user->delete();
@@ -442,5 +445,38 @@ class AccountController extends Controller
             'id' => $n->id, 'title' => $n->title, 'body' => $n->body, 'url' => $n->url,
             'read' => $n->read_at !== null, 'at' => $n->created_at?->format('Y-m-d H:i'),
         ];
+    }
+
+    /**
+     * Только данные, привязанные к самому аккаунту: телефон в профиле не подтверждён,
+     * поэтому поиск по нему позволил бы стереть чужие записи.
+     */
+    private function eraseUserPersonalData(User $user): void
+    {
+        Lead::where('user_id', $user->id)->update(['name' => 'Удалено', 'phone' => '—', 'comment' => null, 'ip_hash' => null, 'user_id' => null]);
+        Review::where('user_id', $user->id)->update(['author_name' => 'Пациент', 'user_id' => null]);
+
+        // Предстоящий приём без контактов клиника провести не сможет — отменяем его; прошедшие не трогаем.
+        Appointment::where('user_id', $user->id)
+            ->whereIn('status', Appointment::ACTIVE)
+            ->where('starts_at', '>', now())
+            ->update(['status' => 'cancelled']);
+        Appointment::where('user_id', $user->id)->update([
+            'patient_name' => 'Удалено',
+            'patient_phone' => '—',
+            'notes' => null,
+            'ip_hash' => null,
+            'user_id' => null,
+        ]);
+
+        $conversationIds = AssistantConversation::query()->where('user_id', $user->id)->pluck('id');
+        if ($conversationIds->isNotEmpty()) {
+            AssistantMessage::query()->whereIn('assistant_conversation_id', $conversationIds)->delete();
+            AssistantConversation::query()->whereKey($conversationIds)->delete();
+        }
+
+        MaxUser::query()->where('user_id', $user->id)->delete();
+        AnalyticsEvent::query()->where('user_id', $user->id)->delete();
+        HistoryEntry::query()->where('user_id', $user->id)->delete();
     }
 }

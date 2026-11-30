@@ -16,7 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 class ReviewService
 {
-    public function __construct(private readonly SensitiveTextGuard $guard) {}
+    public function __construct(
+        private readonly SensitiveTextGuard $guard,
+        private readonly ConsentRecorder $consents,
+    ) {}
 
     /** @param array<string,mixed> $input */
     public function validate(Clinic $clinic, User $user, array $input): array
@@ -76,6 +79,8 @@ class ReviewService
             'flags' => $this->guard->reviewFlags($text) ?: null,
             'consent_at' => now(),
         ]);
+
+        $this->consents->record('review', $review, $user);
 
         UserNotification::create([
             'user_id' => $user->id, 'type' => 'review_pending', 'title' => 'Отзыв на проверке',

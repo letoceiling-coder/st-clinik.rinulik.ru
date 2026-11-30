@@ -47,7 +47,7 @@ class AssistantOpenRouterBudgetTest extends TestCase
         app(AssistantSettings::class)->save(['mock_mode' => false]);
         config(['services.openrouter.api_key' => 'test-key']);
 
-        $response = $this->postJson('/api/v1/assistant/message', ['message' => 'привет'])
+        $response = $this->postJson('/api/v1/assistant/message', ['message' => 'привет', 'consent' => true])
             ->assertOk()
             ->assertJsonPath('mock', true);
 

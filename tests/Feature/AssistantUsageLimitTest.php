@@ -21,7 +21,7 @@ class AssistantUsageLimitTest extends TestCase
     {
         app(AssistantSettings::class)->save(['max_messages_per_conversation' => 1]);
 
-        $conversationId = $this->postJson('/api/v1/assistant/message', ['message' => 'первый вопрос'])
+        $conversationId = $this->postJson('/api/v1/assistant/message', ['message' => 'первый вопрос', 'consent' => true])
             ->assertOk()
             ->json('conversation_id');
 

@@ -206,6 +206,15 @@ class OffersAndDemoTest extends TestCase
         $this->assertSame('unsubscribed', $recipient->fresh()->status);
     }
 
+    public function test_renderer_rejects_unsafe_inline_link_hrefs(): void
+    {
+        $html = app(OfferRenderer::class)->toHtml('Клик [тут](javascript:alert(1)) и https://safe.test/x');
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringNotContainsString('<a href="javascript:', $html);
+        $this->assertStringContainsString('тут', $html);
+        $this->assertStringContainsString('<a href="https://safe.test/x"', $html);
+    }
+
     public function test_renderer_escapes_html_and_counts_sms_segments(): void
     {
         $clinic = $this->draft('<b>Клиника</b>');

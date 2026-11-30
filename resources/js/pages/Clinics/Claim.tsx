@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import Icon from '@/components/Icon';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Check, PhoneField, TextArea, TextField } from '@/components/ui/Fields';
+import { PersonalDataConsentLabel } from '@/components/ui/PersonalDataConsentLabel';
 import FileDropzone from '@/components/ui/FileDropzone';
 import { Alert, Tabs } from '@/components/ui/Misc';
 import type { SharedProps } from '@/lib/types';
@@ -69,7 +70,7 @@ export default function ClinicClaim({ clinic, authenticated, email_verified, ema
     const ready = authenticated && email_verified && blocked_reason === null;
     const [mode, setMode] = useState<'sms' | 'document'>(sms.available ? 'sms' : 'document');
 
-    const smsForm = useForm({ code: '', authority: false, agreement: false });
+    const smsForm = useForm({ code: '', authority: false, agreement: false, consent: false });
     const docForm = useForm<{ position: string; phone: string; comment: string; document: File | null; authority: boolean; agreement: boolean; consent: boolean }>({
         position: pending?.position ?? '',
         phone: '',
@@ -167,6 +168,12 @@ export default function ClinicClaim({ clinic, authenticated, email_verified, ema
                                     onChange={(key, value) => smsForm.setData(key, value)}
                                     agreementUrl={agreement_url}
                                 />
+                                <Check
+                                    checked={smsForm.data.consent}
+                                    onChange={(e) => smsForm.setData('consent', e.target.checked)}
+                                    error={smsForm.errors.consent}
+                                    label={<PersonalDataConsentLabel />}
+                                />
                                 <Button type="submit" block loading={smsForm.processing} disabled={smsForm.data.code.length < 6}>
                                     Подтвердить и перейти в кабинет
                                 </Button>
@@ -198,14 +205,7 @@ export default function ClinicClaim({ clinic, authenticated, email_verified, ema
                                     checked={docForm.data.consent}
                                     onChange={(e) => docForm.setData('consent', e.target.checked)}
                                     error={docForm.errors.consent}
-                                    label={
-                                        <>
-                                            Согласен(на) на{' '}
-                                            <a href={privacy_url} className="link" target="_blank" rel="noopener">
-                                                обработку персональных данных
-                                            </a>
-                                        </>
-                                    }
+                                    label={<PersonalDataConsentLabel />}
                                 />
                                 <Button type="submit" block loading={docForm.processing}>
                                     {pending ? 'Обновить заявку' : 'Отправить на проверку'}

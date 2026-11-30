@@ -4,22 +4,16 @@ import { setupFastNavigation } from '@/lib/fast-navigation';
 import { registerServiceWorker } from '@/lib/pwa-install';
 import { setupTouchHover } from '@/lib/touch-hover';
 import { AnalyticsEvents, trackAnalyticsEvent } from '@/lib/analytics';
+import { bootstrapCookieConsent, hasAnalyticsConsent } from '@/lib/cookie-consent';
 
 registerServiceWorker();
 setupFastNavigation();
 setupTouchHover();
 
-declare global {
-    interface Window {
-        ym?: (counterId: number, action: string, ...args: unknown[]) => void;
-        ymCounterId?: number;
-    }
-}
-
-// Счётчик инициализируется с defer: true, поэтому каждый просмотр (включая первый) отправляем сами.
 if (typeof window !== 'undefined') {
+    bootstrapCookieConsent();
     router.on('navigate', (event) => {
-        if (window.ym && window.ymCounterId) {
+        if (hasAnalyticsConsent() && window.ym && window.ymCounterId) {
             window.ym(window.ymCounterId, 'hit', event.detail.page.url, { referer: document.referrer });
         }
         const url = event.detail.page.url;

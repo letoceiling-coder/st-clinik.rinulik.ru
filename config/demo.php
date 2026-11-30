@@ -12,7 +12,7 @@ return [
     |
     */
 
-    'enabled' => env('APP_DEMO_ROUTES', true),
+    'enabled' => env('APP_DEMO_ROUTES', env('APP_ENV', 'production') !== 'production'),
 
     'personas' => [
         'cabinet' => [

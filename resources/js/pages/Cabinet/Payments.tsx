@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PageHead } from '@/components/Dash';
 import { Button } from '@/components/ui/Button';
 import { Check } from '@/components/ui/Fields';
+import PurchaseOfferNotice from '@/components/PurchaseOfferNotice';
 import { Alert } from '@/components/ui/Misc';
 
 type Tariff = { id: number; name: string; description: string | null; price_rub: number; duration_days: number; features: string[] };
@@ -44,7 +45,7 @@ export default function Payments({
                         }}
                     >
                         <Check
-                            label="Автопродление тарифа (списание с сохранённой карты)"
+                            label="Автопродление тарифа: карта списывается в начале каждого периода, пока опция включена в этом разделе"
                             checked={renewForm.data.auto_renew}
                             onChange={(e) => renewForm.setData('auto_renew', e.target.checked)}
                         />
@@ -72,6 +73,7 @@ export default function Payments({
                             >
                                 Оплатить картой
                             </Button>
+                            <PurchaseOfferNotice />
                         </div>
                     ))}
                 </div>

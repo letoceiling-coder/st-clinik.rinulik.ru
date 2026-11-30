@@ -40,6 +40,10 @@ export interface MapClinicPoint {
 export interface SharedProps {
     max_app?: boolean;
     app: { name: string; noindex: boolean; consent_version: string; yandex_maps_key?: string | null };
+    legal?: {
+        operator: { name: string; inn: string; ogrnip: string; address: string; email: string; phone: string };
+        consent_version: string;
+    };
     display?: {
         premium_clinic_card_variant: string;
         premium_clinic_card_class: string;

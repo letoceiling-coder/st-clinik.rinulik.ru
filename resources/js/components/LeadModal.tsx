@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import type { SharedProps } from '@/lib/types';
 import { Button } from './ui/Button';
 import { Check, PhoneField, SelectField, TextArea, TextField } from './ui/Fields';
+import { PersonalDataConsentLabel } from './ui/PersonalDataConsentLabel';
 import { Modal } from './ui/Overlay';
 import { Alert } from './ui/Misc';
 
@@ -162,15 +163,7 @@ export default function LeadModal({ target, onClose }: { target: LeadTarget | nu
                     error={form.errors.consent}
                     label={
                         <>
-                            Согласен на обработку персональных данных (имя, телефон) для записи в клинику — см.{' '}
-                            <Link href="/consent" className="link" target="_blank">
-                                согласие
-                            </Link>{' '}
-                            и{' '}
-                            <Link href="/privacy" className="link" target="_blank">
-                                политику конфиденциальности
-                            </Link>
-                            .
+                            <PersonalDataConsentLabel suffix=" (имя, телефон) для записи в клинику." />
                         </>
                     }
                 />

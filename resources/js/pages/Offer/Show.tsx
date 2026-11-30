@@ -238,8 +238,12 @@ export default function OfferShow({
                             label={
                                 <>
                                     Согласен на обработку персональных данных (имя, телефон, email) для связи по подключению —{' '}
-                                    <Link href="/consent" className="link" target="_blank">
+                                    <Link href="/consent" className="link" target="_blank" rel="noopener noreferrer">
                                         согласие
+                                    </Link>
+                                    ,{' '}
+                                    <Link href="/privacy" className="link" target="_blank" rel="noopener noreferrer">
+                                        политика
                                     </Link>
                                 </>
                             }

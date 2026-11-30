@@ -29,7 +29,7 @@ class PushSubscriptionController extends Controller
             'endpoint' => ['required', 'url', 'max:2048'],
         ]);
 
-        $subscriptions->revokeWebPush((string) $data['endpoint']);
+        $subscriptions->revokeWebPush($request->user(), (string) $data['endpoint']);
 
         return response()->json(['ok' => true]);
     }

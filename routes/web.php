@@ -33,6 +33,7 @@ use App\Http\Controllers\Max\MaxMiniAppController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\PrivacyRequestController;
 use App\Http\Controllers\PromotionTrackingController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
@@ -55,7 +56,7 @@ Route::get('/clinics/{slug}', [ClinicController::class, 'show'])->name('clinics.
 Route::get('/doctors/{slug}', [DoctorController::class, 'show'])->name('doctors.show');
 Route::get('/tz', [PageController::class, 'tz'])->name('tz');
 Route::get('/pages/{slug}', [PageController::class, 'show'])->name('pages.show');
-foreach (['privacy', 'consent', 'review-rules', 'terms', 'about', 'for-clinics', 'clinic-agreement'] as $alias) {
+foreach (['privacy', 'consent', 'review-rules', 'terms', 'about', 'for-clinics', 'clinic-agreement', 'cookies', 'marketing-consent', 'offer'] as $alias) {
     Route::get("/$alias", [PageController::class, 'show'])->defaults('slug', $alias)->name("alias.$alias");
 }
 
@@ -120,6 +121,8 @@ Route::middleware('throttle:60,1')->group(function () {
 });
 
 // --- Действия посетителей ----------------------------------------------
+Route::get('/privacy-request', [PrivacyRequestController::class, 'show'])->name('privacy-request.show');
+Route::post('/privacy-request', [PrivacyRequestController::class, 'store'])->middleware('throttle:leads')->name('privacy-request.store');
 Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:leads')->name('leads.store');
 Route::post('/api/v1/assistant/message', [ApiAssistantController::class, 'message'])->middleware('throttle:assistant')->name('api.v1.assistant.message');
 Route::post('/api/v1/assistant/message/stream', [ApiAssistantController::class, 'stream'])->middleware('throttle:assistant')->name('api.v1.assistant.message.stream');
@@ -346,6 +349,8 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
         Route::get('/users', [Admin\UserController::class, 'index'])->name('users');
         Route::get('/users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
         Route::put('/users/{user}', [Admin\UserController::class, 'update'])->name('users.update');
+        Route::get('/privacy-requests', [Admin\PrivacyRequestController::class, 'index'])->name('privacy-requests');
+        Route::post('/privacy-requests/{privacyRequest}/resolve', [Admin\PrivacyRequestController::class, 'resolve'])->name('privacy-requests.resolve')->whereNumber('privacyRequest');
     });
 
     Route::middleware('perm:admin.clinics')->group(function () {

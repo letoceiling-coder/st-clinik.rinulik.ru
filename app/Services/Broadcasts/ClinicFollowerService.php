@@ -5,24 +5,32 @@ namespace App\Services\Broadcasts;
 use App\Models\Clinic;
 use App\Models\ClinicFollower;
 use App\Models\User;
+use App\Services\ConsentRecorder;
 use App\Services\Notifications\NotificationPreferenceService;
 
 class ClinicFollowerService
 {
-    public function __construct(private readonly NotificationPreferenceService $preferences) {}
+    public function __construct(
+        private readonly NotificationPreferenceService $preferences,
+        private readonly ConsentRecorder $consents,
+    ) {}
 
     public function subscribe(User $user, Clinic $clinic): ClinicFollower
     {
         $channels = $this->preferences->availableOutboundChannels($user);
         abort_if($channels === [], 422, 'Подключите email, MAX или push-уведомления в профиле.');
 
-        return ClinicFollower::query()->updateOrCreate(
+        $follower = ClinicFollower::query()->updateOrCreate(
             ['user_id' => $user->id, 'clinic_id' => $clinic->id],
             [
                 'channels' => $channels,
                 'subscribed_at' => now(),
             ],
         );
+
+        $this->consents->record('clinic_follow_marketing', $clinic, $user, 'clinic_card', documentSlug: 'marketing-consent');
+
+        return $follower;
     }
 
     public function unsubscribe(User $user, Clinic $clinic): void
@@ -31,6 +39,8 @@ class ClinicFollowerService
             ->where('user_id', $user->id)
             ->where('clinic_id', $clinic->id)
             ->delete();
+
+        $this->consents->revoke('clinic_follow_marketing', $clinic);
     }
 
     public function isFollowing(User $user, Clinic $clinic): bool

@@ -1,6 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import BannerCropper from '@/components/BannerCropper';
+import PurchaseOfferNotice from '@/components/PurchaseOfferNotice';
 import BannerPreview from '@/components/BannerPreview';
 import { PageHead, Table } from '@/components/Dash';
 import { Button } from '@/components/ui/Button';
@@ -137,6 +138,7 @@ function CheckoutForm({
             <Button type="submit" block disabled={form.processing || !price || disabled}>
                 Оплатить через Т‑Банк
             </Button>
+            <PurchaseOfferNotice />
             {'payment' in form.errors && form.errors.payment ? <p className="field-error">{String(form.errors.payment)}</p> : null}
         </div>
     );
@@ -269,9 +271,12 @@ export default function CabinetPromotions({ products, packages, active, orders, 
                                 </td>
                                 <td>
                                     {o.status === 'pending_payment' && o.payment_url ? (
-                                        <a href={o.payment_url} className="link">
-                                            Оплатить
-                                        </a>
+                                        <div className="stack">
+                                            <a href={o.payment_url} className="link">
+                                                Оплатить
+                                            </a>
+                                            <PurchaseOfferNotice />
+                                        </div>
                                     ) : null}
                                 </td>
                             </tr>

@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Services\Assistant\AssistantToolExecutor;
+use App\Services\ConsentRecorder;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -24,10 +25,29 @@ class AssistantCreateLeadToolTest extends TestCase
         $this->seed(FoundationSeeder::class);
     }
 
+    public function test_create_lead_tool_requires_chat_consent_record(): void
+    {
+        $city = app(CatalogRepository::class)->defaultCity();
+        $clinic = $this->clinic($city);
+        $conversation = $this->conversation($city);
+
+        $json = app(AssistantToolExecutor::class)->run('create_lead', [
+            'name' => 'Иван',
+            'phone' => '+79001234567',
+            'clinic' => $clinic->slug,
+            'consent' => true,
+        ], $city, $conversation);
+
+        $payload = json_decode($json, true);
+        $this->assertSame('consent_required', $payload['error'] ?? null);
+        $this->assertDatabaseMissing('leads', ['phone' => '+79001234567']);
+    }
+
     public function test_create_lead_tool_requires_consent(): void
     {
         $city = app(CatalogRepository::class)->defaultCity();
         $conversation = $this->conversation($city);
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation);
 
         $json = app(AssistantToolExecutor::class)->run('create_lead', [
             'name' => 'Иван',
@@ -44,6 +64,7 @@ class AssistantCreateLeadToolTest extends TestCase
         $city = app(CatalogRepository::class)->defaultCity();
         $clinic = $this->clinic($city);
         $conversation = $this->conversation($city);
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation);
 
         $json = app(AssistantToolExecutor::class)->run('create_lead', [
             'name' => 'Иван Тест',

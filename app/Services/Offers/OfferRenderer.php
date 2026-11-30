@@ -439,10 +439,15 @@ class OfferRenderer
 
         // [текст](ссылка) — ссылка с подписью; прячем её от автоссылок ниже, чтобы не обернуть дважды.
         $named = [];
-        $escaped = preg_replace_callback('~\[([^\]]+)\]\((https?://[^\s)]+)\)~u', function (array $m) use (&$named) {
-            $named[] = '<a href="'.$m[2].'" target="_blank" rel="noopener">'.$m[1].'</a>';
+        $escaped = preg_replace_callback('~\[([^\]]+)\]\(([^)]+)\)~u', function (array $m) use (&$named): string {
+            $href = trim($m[2]);
+            if ($this->isSafeHref($href)) {
+                $named[] = '<a href="'.$href.'" target="_blank" rel="noopener">'.$m[1].'</a>';
 
-            return "\u{1}".(count($named) - 1)."\u{1}";
+                return "\u{1}".(count($named) - 1)."\u{1}";
+            }
+
+            return $m[1];
         }, $escaped) ?? $escaped;
 
         $linked = preg_replace_callback(
@@ -452,5 +457,18 @@ class OfferRenderer
         ) ?? $escaped;
 
         return preg_replace_callback("~\u{1}(\\d+)\u{1}~u", fn (array $m) => $named[(int) $m[1]], $linked) ?? $linked;
+    }
+
+    private function isSafeHref(string $url): bool
+    {
+        $url = trim($url);
+        if ($url === '' || str_contains($url, "\n") || str_contains($url, "\r")) {
+            return false;
+        }
+        if (str_starts_with($url, '/')) {
+            return ! str_starts_with($url, '//');
+        }
+
+        return (bool) preg_match('~^(https?|mailto|tel):~i', $url);
     }
 }

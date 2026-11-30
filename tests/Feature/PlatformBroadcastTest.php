@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
+use App\Models\NotificationSubscription;
 use App\Models\User;
 use App\Services\Broadcasts\BroadcastService;
 use App\Services\Notifications\NotificationPreferenceService;
@@ -40,6 +41,22 @@ class PlatformBroadcastTest extends TestCase
             'sender_type' => 'platform',
             'status' => 'draft',
         ]);
+    }
+
+    public function test_marketing_defaults_to_opt_in_with_no_channels(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'user',
+            'status' => 'active',
+            'notify_email' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $prefs = app(NotificationPreferenceService::class);
+        $this->assertSame([], $prefs->channelsFor($user, NotificationEvents::PLATFORM_MARKETING));
+
+        $prefs->update($user, NotificationEvents::PLATFORM_MARKETING, [NotificationSubscription::CHANNEL_EMAIL]);
+        $this->assertSame([NotificationSubscription::CHANNEL_EMAIL], $prefs->channelsFor($user, NotificationEvents::PLATFORM_MARKETING));
     }
 
     public function test_build_recipients_respects_marketing_preference(): void

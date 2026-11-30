@@ -5,6 +5,7 @@ import type { SharedProps } from '@/lib/types';
 import Icon from './Icon';
 import { Button, LinkButton } from './ui/Button';
 import { Check, SelectField, TextArea, TextField } from './ui/Fields';
+import { PersonalDataConsentLabel } from './ui/PersonalDataConsentLabel';
 import { Alert } from './ui/Misc';
 
 export default function ReviewForm({
@@ -143,7 +144,7 @@ export default function ReviewForm({
                     checked={form.data.consent}
                     onChange={(e) => form.setData('consent', e.target.checked)}
                     error={form.errors.consent}
-                    label="Согласен на обработку персональных данных и публикацию отзыва под именем и первой буквой фамилии"
+                    label={<PersonalDataConsentLabel suffix=" и публикацию отзыва под именем и первой буквой фамилии" />}
                 />
             </div>
 

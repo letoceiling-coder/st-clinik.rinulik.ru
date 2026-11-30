@@ -62,6 +62,12 @@ class MaxBotAssistantChat
             return;
         }
 
+        if (! Cache::get($this->consentKey($maxUserId))) {
+            $this->handleConsent($maxUserId, $text);
+
+            return;
+        }
+
         $conversationId = Cache::get($this->conversationKey($maxUserId));
         $result = $this->chat->chat(
             message: $text,
@@ -69,6 +75,7 @@ class MaxBotAssistantChat
             publicConversationId: is_string($conversationId) ? $conversationId : null,
             channel: 'max',
             maxUserId: (string) $maxUserId,
+            chatConsentGranted: true,
         );
 
         Cache::put($this->conversationKey($maxUserId), $result['conversation_id'], self::TTL_SECONDS);
@@ -103,6 +110,33 @@ class MaxBotAssistantChat
     {
         $this->activate((string) $maxUserId);
         $this->handleMessage($maxUserId, $hint, $city);
+    }
+
+    /** Сообщения уходят в ИИ-сервис только после явного ответа «Согласен». */
+    private function handleConsent(int $maxUserId, string $text): void
+    {
+        if (mb_strtolower(trim($text, ' 	
+.!')) === 'согласен') {
+            Cache::put($this->consentKey($maxUserId), true, self::TTL_SECONDS);
+            $this->client->sendToUser($maxUserId, 'Спасибо. Напишите ваш вопрос.');
+
+            return;
+        }
+
+        $this->client->sendToUser(
+            $maxUserId,
+            'Сообщения обрабатывает сервис искусственного интеллекта, в том числе за пределами России. '
+            .'Согласие: '.url('/consent').' Политика: '.url('/privacy').'
+
+'
+            .'Чтобы продолжить, отправьте «Согласен». Не указывайте имя, телефон и сведения о здоровье.',
+            [[['type' => 'callback', 'text' => 'Согласен', 'payload' => 'assistant:hint:Согласен']]],
+        );
+    }
+
+    private function consentKey(int $maxUserId): string
+    {
+        return 'max_assistant_consent:'.$maxUserId;
     }
 
     private function modeKey(string $maxUserId): string

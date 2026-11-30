@@ -11,6 +11,7 @@ use App\Models\Tariff;
 use App\Models\User;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Services\Assistant\AssistantSettings;
+use App\Services\ConsentRecorder;
 use App\Services\Monetization\ClinicSubscriptionService;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,8 @@ class AssistantLeadBroadcastTest extends TestCase
             'ip_hash' => hash('sha256', '127.0.0.1'),
             'last_message_at' => now(),
         ]);
+
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation);
 
         $this->postJson('/api/v1/assistant/lead', [
             'conversation_id' => $conversation->public_id,

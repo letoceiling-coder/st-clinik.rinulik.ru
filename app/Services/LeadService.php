@@ -19,7 +19,10 @@ use Illuminate\Validation\ValidationException;
  */
 class LeadService
 {
-    public function __construct(private readonly SensitiveTextGuard $guard) {}
+    public function __construct(
+        private readonly SensitiveTextGuard $guard,
+        private readonly ConsentRecorder $consents,
+    ) {}
 
     /** @param array<string,mixed> $input */
     public function validate(array $input): array
@@ -91,9 +94,11 @@ class LeadService
             'assistant_conversation_id' => $assistantConversationId,
             'status' => 'new',
             'consent_at' => now(),
-            'consent_version' => '2026-10',
+            'consent_version' => config('legal.consent_version'),
             'ip_hash' => hash('sha256', (request()->ip() ?? '').config('app.key')),
         ]);
+
+        $this->consents->record('lead', $lead, $user, $source);
 
         // У клиники нет владельца — заявку некому принять в кабинете: её получают операторы платформы.
         if (! $assistantBroadcast && $clinic->organization?->owner_id === null) {

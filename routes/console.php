@@ -25,3 +25,4 @@ Schedule::command('system:health-check')->everyTenMinutes()->withoutOverlapping(
 Schedule::command('max:sync-webhook')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('subscriptions:process')->dailyAt('09:00')->withoutOverlapping()->onOneServer();
 Schedule::command('outreach:process-deletions')->dailyAt('04:40')->withoutOverlapping()->onOneServer();
+Schedule::command('privacy:purge')->dailyAt('04:50')->withoutOverlapping()->onOneServer();

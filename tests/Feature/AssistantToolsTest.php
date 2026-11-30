@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Services\Assistant\AssistantSettings;
 use App\Services\Assistant\AssistantToolExecutor;
+use App\Services\ConsentRecorder;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +53,7 @@ class AssistantToolsTest extends TestCase
             'ip_hash' => hash('sha256', '127.0.0.1'),
             'last_message_at' => now(),
         ]);
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation, null);
 
         $this->postJson('/api/v1/assistant/lead', [
             'conversation_id' => $conversation->public_id,
@@ -108,7 +110,7 @@ class AssistantToolsTest extends TestCase
 
         app(AssistantSettings::class)->save(['mock_mode' => false]);
 
-        $this->postJson('/api/v1/assistant/message', ['message' => 'где имплантация'])
+        $this->postJson('/api/v1/assistant/message', ['message' => 'где имплантация', 'consent' => true])
             ->assertOk()
             ->assertJson([
                 'reply' => 'Вот клиники по вашему запросу.',
@@ -153,6 +155,7 @@ class AssistantToolsTest extends TestCase
             'ip_hash' => hash('sha256', (string) request()->ip()),
             'last_message_at' => now(),
         ]);
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation, null);
 
         Lead::query()->create([
             'clinic_id' => $clinic->id,

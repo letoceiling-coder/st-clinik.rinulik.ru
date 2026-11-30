@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from '@/components/Icon';
+import { CookieConsentHost } from '@/components/CookieConsent';
 import ToastHost from '@/components/ToastHost';
 import { Drawer } from '@/components/ui/Overlay';
 import { accountLabel } from '@/lib/auth';
@@ -179,6 +180,7 @@ export default function DashboardShell({
                 {aside}
                 <SideNav items={items} onNavigate={() => setOpen(false)} />
             </Drawer>
+            <CookieConsentHost />
             <ToastHost />
         </>
     );

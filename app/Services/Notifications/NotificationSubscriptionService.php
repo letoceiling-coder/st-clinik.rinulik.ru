@@ -91,9 +91,17 @@ class NotificationSubscriptionService
         ]);
     }
 
-    public function revokeWebPush(string $endpoint): void
+    public function revokeWebPush(User $user, string $endpoint): void
     {
-        $this->revokeByExternal(NotificationSubscription::CHANNEL_WEB_PUSH, hash('sha256', $endpoint));
+        NotificationSubscription::query()
+            ->where('user_id', $user->id)
+            ->where('channel', NotificationSubscription::CHANNEL_WEB_PUSH)
+            ->where('external_id', hash('sha256', $endpoint))
+            ->where('status', NotificationSubscription::STATUS_ACTIVE)
+            ->update([
+                'status' => NotificationSubscription::STATUS_REVOKED,
+                'revoked_at' => now(),
+            ]);
     }
 
     public function hasActiveWebPush(User $user): bool

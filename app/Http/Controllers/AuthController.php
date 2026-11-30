@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Rules\RussianPhone;
 use App\Services\Analytics\AnalyticsTracker;
 use App\Services\Audit;
+use App\Services\ConsentRecorder;
 use App\Services\Seo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,9 +78,11 @@ class AuthController extends Controller
             'password' => $data['password'],
             'city_id' => $this->city()->id,
             'consent_at' => now(),
-            'consent_version' => '2026-10',
+            'consent_version' => config('legal.consent_version'),
         ]);
         $user->forceFill(['role' => 'user', 'status' => 'active'])->save();
+
+        app(ConsentRecorder::class)->record('registration', $user, $user);
 
         Auth::login($user);
         $request->session()->regenerate();

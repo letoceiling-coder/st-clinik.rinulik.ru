@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Icon from '@/components/Icon';
 import { Button } from '@/components/ui/Button';
 import { Check, PhoneField, TextArea, TextField } from '@/components/ui/Fields';
+import { PersonalDataConsentLabel } from '@/components/ui/PersonalDataConsentLabel';
 import { Alert } from '@/components/ui/Misc';
 import { AnalyticsEvents, trackAnalyticsEvent } from '@/lib/analytics';
 import { DoctorArt } from '@/components/PhotoArt';
@@ -403,7 +404,12 @@ export default function BookingCreate({
                         <PhoneField label="Телефон" required value={form.data.patient_phone} onChange={(e) => form.setData('patient_phone', e.target.value)} error={form.errors.patient_phone} />
                         <TextArea className="span-2" label="Комментарий" maxLength={300} rows={3} placeholder="Например: удобнее после 18:00. Не указывайте диагнозы и данные документов." value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} error={form.errors.notes} />
                         <Check label="Запись для ребёнка" checked={form.data.is_child} onChange={(e) => form.setData('is_child', e.target.checked)} />
-                        <Check label="Согласен на обработку персональных данных" checked={form.data.consent} onChange={(e) => form.setData('consent', e.target.checked)} error={form.errors.consent} />
+                        <Check
+                            label={<PersonalDataConsentLabel />}
+                            checked={form.data.consent}
+                            onChange={(e) => form.setData('consent', e.target.checked)}
+                            error={form.errors.consent}
+                        />
                         <input type="text" name="website" value={form.data.website} onChange={(e) => form.setData('website', e.target.value)} className="visually-hidden" tabIndex={-1} autoComplete="off" />
                         <div className="book__submit span-2">
                             <Button type="submit" size="lg" loading={form.processing}>Подтвердить запись</Button>

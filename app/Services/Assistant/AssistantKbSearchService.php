@@ -6,6 +6,7 @@ use App\Models\AssistantKbChunk;
 use App\Models\AssistantKbEntry;
 use App\Models\City;
 use App\Repositories\Filters\ClinicFilters;
+use App\Support\PersonalDataMasker;
 use App\Support\PgVector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -67,7 +68,7 @@ class AssistantKbSearchService
         $settings = $this->settings->get();
         if (! $settings['mock_mode'] && filled(config('services.openrouter.api_key'))) {
             try {
-                $queryVector = $this->embeddings->embed($query);
+                $queryVector = $this->embeddings->embed((new PersonalDataMasker)->mask($query));
                 $semanticHits = $this->chunkSemanticSearch($city, $queryVector, $limit);
             } catch (Throwable) {
                 // ignore
@@ -158,7 +159,7 @@ class AssistantKbSearchService
         }
 
         try {
-            $queryVector = $this->embeddings->embed($query);
+            $queryVector = $this->embeddings->embed((new PersonalDataMasker)->mask($query));
         } catch (Throwable) {
             return collect();
         }

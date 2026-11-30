@@ -5,7 +5,8 @@ import Icon, { type IconName } from '@/components/Icon';
 import { LeadProvider } from '@/components/LeadContext';
 import SearchBox from '@/components/SearchBox';
 import ToastHost from '@/components/ToastHost';
-import { Button, LinkButton } from '@/components/ui/Button';
+import { CookieConsentHost, CookieSettingsButton } from '@/components/CookieConsent';
+import { LinkButton } from '@/components/ui/Button';
 import { Drawer, useDismiss } from '@/components/ui/Overlay';
 import { accountHome, accountLabel } from '@/lib/auth';
 import { useCity } from '@/lib/city';
@@ -83,45 +84,22 @@ function UserMenu() {
     );
 }
 
-function CookieBanner() {
-    const [show, setShow] = useState(false);
-    useEffect(() => {
-        try {
-            if (!localStorage.getItem('stk.cookie')) setShow(true);
-        } catch {
-            /* без хранилища баннер не показываем */
-        }
-    }, []);
-    if (!show) return null;
-    return (
-        <div className="cookie" role="region" aria-label="Уведомление о cookie">
-            <Icon name="cookie" size={24} />
-            <p>
-                Мы используем только необходимые cookie: город, сессия и избранное. Подробнее — в{' '}
-                <Link href="/privacy" className="link">
-                    политике конфиденциальности
-                </Link>
-                .
-            </p>
-            <Button
-                size="sm"
-                onClick={() => {
-                    try {
-                        localStorage.setItem('stk.cookie', '1');
-                    } catch {
-                        /* ignore */
-                    }
-                    setShow(false);
-                }}
-            >
-                Понятно
-            </Button>
-        </div>
-    );
-}
-
 function Footer() {
     const city = useCity();
+    const { legal } = usePage<SharedProps>().props;
+    const operator = legal?.operator;
+    const operatorLines: { label: string; node: ReactNode }[] = [];
+    if (operator?.name) operatorLines.push({ label: 'Наименование', node: operator.name });
+    if (operator?.inn) operatorLines.push({ label: 'ИНН', node: operator.inn });
+    if (operator?.ogrnip) operatorLines.push({ label: 'ОГРНИП', node: operator.ogrnip });
+    if (operator?.address) operatorLines.push({ label: 'Адрес', node: operator.address });
+    if (operator?.email) {
+        operatorLines.push({ label: 'E-mail', node: <a href={`mailto:${operator.email}`}>{operator.email}</a> });
+    }
+    if (operator?.phone) {
+        operatorLines.push({ label: 'Телефон', node: <a href={`tel:${operator.phone.replace(/\s/g, '')}`}>{operator.phone}</a> });
+    }
+
     return (
         <footer className="footer">
             <div className="container footer__grid">
@@ -144,7 +122,6 @@ function Footer() {
                     <ul>
                         <li><Link href="/favorites">Избранное</Link></li>
                         <li><Link href="/compare">Сравнение</Link></li>
-                        <li><Link href="/review-rules">Правила отзывов</Link></li>
                         <li><Link href="/about">О сервисе</Link></li>
                     </ul>
                 </nav>
@@ -153,9 +130,21 @@ function Footer() {
                     <ul>
                         <li><Link href="/for-clinics">Подключить клинику</Link></li>
                         <li><Link href="/login">Кабинет клиники</Link></li>
-                        <li><Link href="/privacy">Политика конфиденциальности</Link></li>
-                        <li><Link href="/consent">Согласие на обработку данных</Link></li>
+                    </ul>
+                </nav>
+                <nav aria-label="Документы">
+                    <h2 className="footer__title">Документы</h2>
+                    <ul>
+                        <li><Link href="/privacy">Политика обработки персональных данных</Link></li>
+                        <li><Link href="/privacy-request">Обращение о персональных данных</Link></li>
+                        <li><Link href="/consent">Согласие на обработку</Link></li>
+                        <li><Link href="/cookies">Политика cookie</Link></li>
+                        <li><Link href="/marketing-consent">Согласие на рассылки</Link></li>
                         <li><Link href="/terms">Пользовательское соглашение</Link></li>
+                        <li><Link href="/offer">Оферта для клиник</Link></li>
+                        <li><Link href="/clinic-agreement">Соглашение с клиникой</Link></li>
+                        <li><Link href="/review-rules">Правила отзывов</Link></li>
+                        <li><CookieSettingsButton /></li>
                     </ul>
                 </nav>
             </div>
@@ -166,6 +155,16 @@ function Footer() {
                 <p>
                     Не отправляйте через сайт диагнозы, результаты анализов и медицинские документы. © {new Date().getFullYear()} МирКлиник.
                 </p>
+                {operatorLines.length > 0 ? (
+                    <dl className="footer__operator">
+                        {operatorLines.map((line) => (
+                            <div key={line.label} className="footer__operator-row">
+                                <dt>{line.label}</dt>
+                                <dd>{line.node}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                ) : null}
             </div>
         </footer>
     );
@@ -295,7 +294,7 @@ export default function PublicLayout({ children, bare }: { children: ReactNode; 
                 </p>
             </Drawer>
 
-            <CookieBanner />
+            <CookieConsentHost />
             <CityPrompt />
             <AssistantWidget />
             <ToastHost />

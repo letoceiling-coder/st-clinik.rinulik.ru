@@ -8,7 +8,10 @@ use App\Models\City;
 use App\Models\District;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\ConsentRecorder;
+use App\Support\PersonalDataMasker;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class AssistantChatService
@@ -43,6 +46,7 @@ class AssistantChatService
         string $channel = 'web',
         ?string $maxUserId = null,
         ?string $ipHash = null,
+        bool $chatConsentGranted = false,
     ): array {
         $conversation = $this->resolveConversation(
             $publicConversationId,
@@ -52,6 +56,11 @@ class AssistantChatService
             $maxUserId,
             $ipHash,
         );
+
+        $this->assertChatConsent($conversation, $user, $chatConsentGranted);
+
+        $masker = new PersonalDataMasker;
+        app()->instance(PersonalDataMasker::class, $masker);
 
         try {
             $this->usageLimiter->assertAllowed($conversation, $ipHash);
@@ -138,6 +147,7 @@ class AssistantChatService
         string $channel = 'web',
         ?string $maxUserId = null,
         ?string $ipHash = null,
+        bool $chatConsentGranted = false,
     ): array {
         $conversation = $this->resolveConversation(
             $publicConversationId,
@@ -147,6 +157,11 @@ class AssistantChatService
             $maxUserId,
             $ipHash,
         );
+
+        $this->assertChatConsent($conversation, $user, $chatConsentGranted);
+
+        $masker = new PersonalDataMasker;
+        app()->instance(PersonalDataMasker::class, $masker);
 
         try {
             $this->usageLimiter->assertAllowed($conversation, $ipHash);
@@ -258,15 +273,32 @@ class AssistantChatService
             ->reverse()
             ->filter(fn (AssistantMessage $m) => in_array($m->role, ['user', 'assistant'], true));
 
+        $masker = app()->bound(PersonalDataMasker::class) ? app(PersonalDataMasker::class) : new PersonalDataMasker;
+
         foreach ($history as $row) {
-            $messages[] = ['role' => $row->role, 'content' => $row->content];
+            $messages[] = ['role' => $row->role, 'content' => $masker->mask($row->content)];
         }
 
         if (! $excludeLatestUser) {
-            $messages[] = ['role' => 'user', 'content' => $latestUserMessage];
+            $messages[] = ['role' => 'user', 'content' => $masker->mask($latestUserMessage)];
         }
 
         return $messages;
+    }
+
+    private function assertChatConsent(AssistantConversation $conversation, ?User $user, bool $granted): void
+    {
+        if (app(ConsentRecorder::class)->hasActive('assistant_chat', $conversation)) {
+            return;
+        }
+
+        if (! $granted) {
+            throw ValidationException::withMessages([
+                'consent' => 'Необходимо согласие на обработку персональных данных в чате ассистента.',
+            ]);
+        }
+
+        app(ConsentRecorder::class)->record('assistant_chat', $conversation, $user, 'assistant_widget');
     }
 
     private function defaultSystemPrompt(City $city, string $disclaimer): string

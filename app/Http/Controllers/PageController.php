@@ -30,6 +30,12 @@ class PageController extends Controller
 
     public function tz(Seo $seo): Response
     {
+        $user = request()->user();
+        abort_unless(
+            config('demo.enabled') || ($user && $user->hasAnyAdminPermission()),
+            404,
+        );
+
         $path = base_path('tz.md');
         abort_unless(is_readable($path), 404);
 

@@ -21,7 +21,7 @@ class AssistantMockTest extends TestCase
 
     public function test_assistant_message_returns_mock_reply(): void
     {
-        $this->postJson('/api/v1/assistant/message', ['message' => 'как записаться онлайн'])
+        $this->postJson('/api/v1/assistant/message', ['message' => 'как записаться онлайн', 'consent' => true])
             ->assertOk()
             ->assertJsonStructure(['reply', 'suggestions', 'links', 'conversation_id', 'mock'])
             ->assertJson(['mock' => true]);
@@ -50,7 +50,7 @@ class AssistantMockTest extends TestCase
 
         app(AssistantSettings::class)->save(['mock_mode' => false]);
 
-        $this->postJson('/api/v1/assistant/message', ['message' => 'привет'])
+        $this->postJson('/api/v1/assistant/message', ['message' => 'привет', 'consent' => true])
             ->assertOk()
             ->assertJson([
                 'reply' => 'Ответ модели',
@@ -69,7 +69,7 @@ class AssistantMockTest extends TestCase
     {
         app(AssistantSettings::class)->save(['enabled' => false]);
 
-        $this->postJson('/api/v1/assistant/message', ['message' => 'тест'])
+        $this->postJson('/api/v1/assistant/message', ['message' => 'тест', 'consent' => true])
             ->assertNotFound();
     }
 }
