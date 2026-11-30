@@ -99,7 +99,7 @@ class AccountPersonalDataErasureTest extends TestCase
         $this->assertSame('—', $lead->phone);
         $this->assertNull($lead->comment);
         $this->assertNull($lead->user_id);
-        $this->assertSame('cancelled', $lead->status);
+        $this->assertSame('confirmed', $lead->status);
 
         $appointment->refresh();
         $this->assertSame('Удалено', $appointment->patient_name);

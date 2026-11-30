@@ -29,7 +29,7 @@ class PushSubscriptionDestroyTest extends TestCase
             'keys' => ['auth' => 'a', 'p256dh' => 'b'],
         ]);
 
-        $this->actingAs($attacker)->deleteJson(route('push-subscription.destroy'), [
+        $this->actingAs($attacker)->deleteJson(route('account.push-subscription.destroy'), [
             'endpoint' => $endpoint,
         ])->assertOk();
 

@@ -71,7 +71,7 @@ function persist(choice: CookieConsentChoice): void {
     }
     try {
         const payload = encodeURIComponent(JSON.stringify(choice));
-        document.cookie = `${COOKIE_CONSENT_COOKIE}=${payload}; Max-Age=${COOKIE_MAX_AGE_SEC}; Path=/; SameSite=Lax`;
+        document.cookie = `${COOKIE_CONSENT_COOKIE}=${payload}; Max-Age=${COOKIE_MAX_AGE_SEC}; Path=/; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
     } catch {
         /* ignore */
     }
