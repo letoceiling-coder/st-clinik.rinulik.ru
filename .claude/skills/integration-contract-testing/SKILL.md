@@ -41,4 +41,4 @@ description: Контрактные тесты интеграций МирКли
 
 ## Связанные навыки
 `api-integration-engineering`, `payment-engineering`, `security-testing`.
-Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
+Прод `31.192.111.33` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.

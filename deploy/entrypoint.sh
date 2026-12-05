@@ -25,13 +25,12 @@ fi
 chown -R www-data:www-data storage bootstrap/cache database
 
 # Volume st-clinik-public is the source of truth for Vite assets after first deploy.
-# On first boot copy baked-in build into the volume; afterwards keep container in sync with the volume.
+# Fill files missing from the volume (index.php on a fresh server, where deploy-production.sh
+# syncs build/ before the first boot) without overwriting the deployed build, then keep
+# the container in sync with the volume.
 if [ -d /var/www/html/public-export ]; then
-    if [ -f /var/www/html/public-export/build/manifest.json ]; then
-        cp -a /var/www/html/public-export/. /var/www/html/public/
-    else
-        cp -a /var/www/html/public/. /var/www/html/public-export/
-    fi
+    cp -an /var/www/html/public/. /var/www/html/public-export/
+    cp -a /var/www/html/public-export/. /var/www/html/public/
 fi
 
 php artisan package:discover --ansi >/dev/null 2>&1 || true

@@ -41,4 +41,4 @@ description: Визуальные проверки МирКлиник: overflow 
 
 ## Связанные навыки
 `playwright-e2e-testing`, `design-system`, `responsive-mobile-ux`.
-Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
+Прод `31.192.111.33` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.

@@ -42,4 +42,4 @@ Success URL и Fail URL — только возврат человека в ка
 
 ## Связанные навыки
 `integration-contract-testing`, `api-integration-engineering`, `security-testing`.
-Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
+Прод `31.192.111.33` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.

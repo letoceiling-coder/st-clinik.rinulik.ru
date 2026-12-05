@@ -7,13 +7,15 @@
 | Параметр | Значение |
 |----------|----------|
 | Публичный сайт | **https://mirklinik.ru** (прежний стенд: st-clinik.rinulik.ru) |
-| Сервер (SSH) | `root@94.154.11.18`, **порт 2222** (`ssh -p 2222 root@94.154.11.18`; порт 22 закрыт) |
+| Сервер (SSH) | `root@31.192.111.33`, порт 22 (`ssh root@31.192.111.33`). Hostkey, общий сервер с другими проектами; DNS-зона домена у Hostkey (`ns1/ns2.hostkey.ru`) |
 | Каталог на сервере | `/opt/st-clinik` |
 | Стек | Laravel (PHP 8.3) + Inertia/React, Vite, SSR |
 | Прод: оркестрация | Docker Compose (`deploy/docker-compose.yml`) |
 | БД на проде | PostgreSQL 17 + pgvector (контейнер `st-clinik-postgres`, том `st-clinik-pgdata`) |
 | Кэш и очереди | Redis 7 (контейнер `st-clinik-redis`), воркер `st-clinik-queue`, планировщик `st-clinik-scheduler` |
 | Репозиторий | `git@github.com:letoceiling-coder/st-clinik.rinulik.ru.git` (ветка по умолчанию `master`) |
+
+С 2026-12-05 прод перенесён с `94.154.11.18` на `31.192.111.33`. На старом сервере остались `parser.mirklinik.ru` и остановленные контейнеры st-clinik с томами в качестве резерва.
 
 Смежный сервис импорта клиник: **https://parser.rinulik.ru** (ключ и URL в `.env`: `PARSER_AI_KEY`, `PARSER_AI_BASE_URL`).
 
@@ -133,9 +135,9 @@ tar -czf $env:TEMP/st-clinik-deploy.tgz `
   resources routes config scripts/deploy-production.sh deploy `
   package.json package-lock.json vite.config.ts public/build
 
-scp -P 2222 $env:TEMP/st-clinik-deploy.tgz root@94.154.11.18:/tmp/st-clinik-deploy.tgz
+scp $env:TEMP/st-clinik-deploy.tgz root@31.192.111.33:/tmp/st-clinik-deploy.tgz
 
-ssh -p 2222 root@94.154.11.18 "cd /opt/st-clinik && tar -xzf /tmp/st-clinik-deploy.tgz && SKIP_GIT_PULL=1 bash scripts/deploy-production.sh"
+ssh root@31.192.111.33 "cd /opt/st-clinik && tar -xzf /tmp/st-clinik-deploy.tgz && SKIP_GIT_PULL=1 bash scripts/deploy-production.sh"
 ```
 
 На Linux/macOS замените путь к архиву на `/tmp/st-clinik-deploy.tgz`.
@@ -226,7 +228,7 @@ docker logs -f st-clinik-web
 1. **Не занимать порт 18744** и не переиспользовать имена томов `st-clinik-*` / контейнеров `st-clinik-app`, `st-clinik-web`.
 2. **Отдельный server_name** и TLS-сертификат; прокси на свой локальный порт compose.
 3. **Свой каталог** (например `/opt/other-project`), свой `.env`, свой `docker-compose.yml`.
-4. Общий только хост **94.154.11.18** (домен **mirklinik.ru**, SSH-порт **2222**) и, при необходимости, инфраструктура **rinulik.ru** / **parser.rinulik.ru** — по согласованию и отдельным ключам API.
+4. Общий только хост **31.192.111.33** (домен **mirklinik.ru**, SSH-порт **22**) и, при необходимости, инфраструктура **rinulik.ru** / **parser.rinulik.ru** — по согласованию и отдельным ключам API.
 
 ---
 

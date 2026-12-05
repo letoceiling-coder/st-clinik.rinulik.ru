@@ -41,4 +41,4 @@ description: Визуальная система МирКлиник: resources/c
 
 ## Связанные навыки
 `react-component-engineering`, `responsive-mobile-ux`, `accessibility-engineering`.
-Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
+Прод `31.192.111.33` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.

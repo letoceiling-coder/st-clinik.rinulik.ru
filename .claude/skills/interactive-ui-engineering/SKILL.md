@@ -41,4 +41,4 @@ Swiper, карта, поиск, фильтр каталога, дровер, п�
 
 ## Связанные навыки
 `clinic-catalog-engineering`, `responsive-mobile-ux`, `inertia-react-development`.
-Прод `94.154.11.18` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
+Прод `31.192.111.33` / `mirklinik.ru` не трогать без явной команды пользователя: ни миграции, ни контейнеры, ни секреты. Общие команды качества — `docs/ai/DEVELOPMENT_WORKFLOW.md`.
