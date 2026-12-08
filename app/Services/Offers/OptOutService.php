@@ -59,8 +59,10 @@ class OptOutService
 
         CampaignRecipient::query()
             ->where('clinic_id', $clinic->id)
-            ->where('status', 'queued')
+            ->whereIn('status', ['queued', 'waiting'])
             ->update(['status' => 'skipped', 'error' => 'Клиника отказалась']);
+
+        app(ClinicOutreachStatusResolver::class)->refresh($clinic);
 
         Audit::log('offers.opt_out', $clinic, ['source' => $source, 'offer_id' => $offer?->id]);
     }

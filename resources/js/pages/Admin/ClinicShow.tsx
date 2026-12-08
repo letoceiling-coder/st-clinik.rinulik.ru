@@ -4,7 +4,7 @@ import ClinicProfileFields, { useClinicProfileForm, type ClinicProfile, type Cli
 import { Panel, STATUS, StatusBadge } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Check, SelectField, TextArea, TextField } from '@/components/ui/Fields';
-import { Alert } from '@/components/ui/Misc';
+import { Alert, Badge } from '@/components/ui/Misc';
 import { money } from '@/lib/format';
 import { confirmDialog } from '@/lib/dialog';
 
@@ -37,6 +37,9 @@ interface Clinic {
     is_24_7: boolean;
     parsed: { id: number; source_url: string; imported_at: string | null } | null;
     public_data_consent_at: string | null;
+    outreach_status: string;
+    outreach_status_label: string;
+    outreach_status_tone: '' | 'success' | 'info' | 'warning' | 'danger' | 'primary' | 'dark';
 }
 
 const DAYS: Record<string, string> = { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
@@ -106,6 +109,7 @@ export default function ClinicShow({
                 </div>
                 <div className="row row--wrap" style={{ gap: 8 }}>
                     <StatusBadge status={clinic.status} />
+                    <Badge tone={clinic.outreach_status_tone || undefined}>{clinic.outreach_status_label}</Badge>
                     <LinkButton href={`/clinics/${clinic.slug}`} variant="outline" size="sm" target="_blank">
                         Страница на сайте
                     </LinkButton>

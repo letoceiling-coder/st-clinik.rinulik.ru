@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { FilterBar, PageHead, PagerSafe, STATUS, StatusBadge, Table } from '@/components/Dash';
 import { LinkButton } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Misc';
 import { CitySearchField, SearchInput, SelectField } from '@/components/ui/Fields';
 import type { Paginated } from '@/lib/types';
 
@@ -16,6 +17,9 @@ interface Clinic {
     rating: number;
     reviews_count: number;
     completeness: number;
+    outreach_status: string;
+    outreach_status_label: string;
+    outreach_status_tone: '' | 'success' | 'info' | 'warning' | 'danger' | 'primary' | 'dark';
 }
 
 export default function Clinics({
@@ -70,8 +74,9 @@ export default function Clinics({
                             <td>{c.city ?? '—'}</td>
                             <td className="text-sm">{c.organization ?? '—'}</td>
                             <td>
-                                <div className="table-cell-content">
+                                <div className="table-cell-content row row--wrap" style={{ gap: 6 }}>
                                     <StatusBadge status={c.status} />
+                                    <Badge tone={c.outreach_status_tone || undefined}>{c.outreach_status_label}</Badge>
                                     {c.is_verified ? <span className="text-xs text-muted">Проверена</span> : null}
                                 </div>
                             </td>

@@ -147,7 +147,7 @@ class OfferService
 
     public function advanceRecipients(Offer $offer, string $status): void
     {
-        $offer->recipients()->whereNotIn('status', ['queued', 'failed', 'skipped', 'unsubscribed'])->get()
+        $offer->recipients()->whereNotIn('status', ['queued', 'waiting', 'failed', 'skipped', 'unsubscribed'])->get()
             ->each(fn (CampaignRecipient $r) => $r->advance($status));
     }
 

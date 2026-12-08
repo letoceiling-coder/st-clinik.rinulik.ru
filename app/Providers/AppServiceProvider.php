@@ -2,12 +2,23 @@
 
 namespace App\Providers;
 
+use App\Models\CampaignRecipient;
 use App\Models\Clinic;
+use App\Models\DeletionRequest;
 use App\Models\Doctor;
+use App\Models\Organization;
+use App\Models\OrganizationContact;
+use App\Models\OutreachMessage;
 use App\Notifications\Channels\LoggedMailChannel;
 use App\Notifications\Channels\MaxChannel;
 use App\Notifications\Channels\VkChannel;
 use App\Notifications\Channels\WebPushChannel;
+use App\Observers\CampaignRecipientOutreachObserver;
+use App\Observers\ClinicOutreachStatusObserver;
+use App\Observers\DeletionRequestOutreachObserver;
+use App\Observers\OrganizationContactOutreachObserver;
+use App\Observers\OrganizationOutreachObserver;
+use App\Observers\OutreachMessageOutreachObserver;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Repositories\Contracts\ClinicRepository;
 use App\Repositories\Contracts\DoctorRepository;
@@ -65,6 +76,13 @@ class AppServiceProvider extends ServiceProvider
         // Связь, лениво прочитанная у одной модели из коллекции, догружается сразу для всей коллекции:
         // карточки клиник в списках не делают по запросу на каждую клинику.
         Model::automaticallyEagerLoadRelationships();
+
+        Clinic::observe(ClinicOutreachStatusObserver::class);
+        CampaignRecipient::observe(CampaignRecipientOutreachObserver::class);
+        OrganizationContact::observe(OrganizationContactOutreachObserver::class);
+        OutreachMessage::observe(OutreachMessageOutreachObserver::class);
+        DeletionRequest::observe(DeletionRequestOutreachObserver::class);
+        Organization::observe(OrganizationOutreachObserver::class);
 
         $appUrl = (string) config('app.url');
         if ($appUrl !== '') {

@@ -86,6 +86,7 @@ class Clinic extends Model
             'has_microscope' => 'boolean',
             'has_ct' => 'boolean',
             'outreach_opt_out_at' => 'datetime',
+            'outreach_status_at' => 'datetime',
             'public_data_consent_at' => 'datetime',
         ];
     }
@@ -219,6 +220,11 @@ class Clinic extends Model
     public function leads(): HasMany
     {
         return $this->hasMany(Lead::class);
+    }
+
+    public function campaignRecipients(): HasMany
+    {
+        return $this->hasMany(CampaignRecipient::class);
     }
 
     public function cardBonuses(): HasMany

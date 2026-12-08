@@ -20,6 +20,7 @@ use App\Services\Organization\OrganizationModerationService;
 use App\Services\ProfileMetrics;
 use App\Services\Seo;
 use App\Support\ClinicPublicData;
+use App\Support\OutreachStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -51,7 +52,9 @@ class ClinicController extends AdminController
                 'rating' => $c->rating,
                 'reviews_count' => $c->reviews_count,
                 'completeness' => $c->completeness,
-            ])->toArray(),
+            ] + $this->outreachStatusProps($c))->toArray(),
+            'outreachStatusLabels' => OutreachStatus::labels(),
+            'outreachStatusTones' => OutreachStatus::tones(),
             'cities' => City::orderBy('name')->get(['id', 'name']),
             'statuses' => Clinic::STATUSES,
             'filters' => array_filter(['q' => $q, 'status' => $status, 'city' => $city]),
@@ -164,10 +167,24 @@ class ClinicController extends AdminController
                 'is_24_7' => (bool) $clinic->is_24_7,
                 'parsed' => $parsed ? ['id' => $parsed->id, 'source_url' => 'https://yandex.ru/maps/org/'.$parsed->external_id.'/', 'imported_at' => $parsed->imported_at?->toIso8601String()] : null,
                 'public_data_consent_at' => $clinic->public_data_consent_at?->toIso8601String(),
-            ],
+            ] + $this->outreachStatusProps($clinic),
             'seoAuto' => $seo->auto($clinic),
             'statuses' => Clinic::STATUSES,
+            'outreachStatusLabels' => OutreachStatus::labels(),
+            'outreachStatusTones' => OutreachStatus::tones(),
         ]);
+    }
+
+    /** @return array{outreach_status: string, outreach_status_label: string, outreach_status_tone: string} */
+    private function outreachStatusProps(Clinic $clinic): array
+    {
+        $status = (string) ($clinic->outreach_status ?? OutreachStatus::UNCHECKED);
+
+        return [
+            'outreach_status' => $status,
+            'outreach_status_label' => OutreachStatus::labels()[$status] ?? $status,
+            'outreach_status_tone' => OutreachStatus::tones()[$status] ?? '',
+        ];
     }
 
     /** Полное редактирование профиля клиники администратором. */

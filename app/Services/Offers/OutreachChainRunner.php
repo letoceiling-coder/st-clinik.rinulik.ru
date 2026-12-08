@@ -22,6 +22,7 @@ class OutreachChainRunner
         private readonly OutreachRateGuard $rateGuard,
         private readonly OfferSettings $settings,
         private readonly OutreachGate $gate,
+        private readonly ClinicOutreachStatusResolver $outreachStatus,
     ) {}
 
     /**
@@ -335,6 +336,11 @@ class OutreachChainRunner
                 'status' => 'skipped',
                 'error' => 'Цепочка остановлена: '.$reason,
             ]);
+
+        $clinic = Clinic::query()->find($clinicId);
+        if ($clinic !== null) {
+            $this->outreachStatus->refresh($clinic);
+        }
     }
 
     private function completeFinishedCampaigns(): void
