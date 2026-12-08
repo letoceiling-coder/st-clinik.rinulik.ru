@@ -63,7 +63,13 @@ class CloseSiteToVisitors
 
     private function isAdmin(Request $request): bool
     {
-        return (bool) ($request->user() ?? auth('web')->user())?->hasAnyAdminPermission();
+        $user = $request->user() ?? auth('web')->user();
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->hasAnyAdminPermission()
+            || in_array(strtolower((string) $user->email), config('site.preview_emails', []), true);
     }
 
     private function closed(Request $request): Response

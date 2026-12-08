@@ -57,6 +57,18 @@ class SiteClosedTest extends TestCase
         $this->actingAs($admin)->getJson('/api/v1/clinics')->assertOk();
     }
 
+    public function test_preview_account_sees_the_whole_site(): void
+    {
+        config(['site.preview_emails' => ['tester@example.com']]);
+        $tester = User::factory()->create(['status' => 'active', 'email' => 'Tester@example.com']);
+        $tester->forceFill(['role' => 'clinic_owner'])->save();
+        $other = User::factory()->create(['status' => 'active', 'email' => 'other@example.com']);
+        $other->forceFill(['role' => 'clinic_owner'])->save();
+
+        $this->actingAs($tester)->get('/')->assertOk();
+        $this->actingAs($other)->get('/')->assertStatus(503);
+    }
+
     public function test_inertia_requests_get_a_full_reload_instead_of_a_modal(): void
     {
         $this->post('/city/moskva', [], ['X-Inertia' => 'true'])
