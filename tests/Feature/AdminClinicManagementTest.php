@@ -185,6 +185,7 @@ class AdminClinicManagementTest extends TestCase
         $organization = Organization::create(['name' => 'Org '.uniqid(), 'status' => 'active']);
 
         return Clinic::create([
+            'public_data_consent_at' => now(),
             'organization_id' => $organization->id,
             'city_id' => $this->city()->id,
             'name' => 'Клиника Тест',

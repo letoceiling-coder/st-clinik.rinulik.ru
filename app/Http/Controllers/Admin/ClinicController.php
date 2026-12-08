@@ -19,6 +19,7 @@ use App\Services\Monetization\ClinicSubscriptionService;
 use App\Services\Organization\OrganizationModerationService;
 use App\Services\ProfileMetrics;
 use App\Services\Seo;
+use App\Support\ClinicPublicData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -162,6 +163,7 @@ class ClinicController extends AdminController
                 'schedule' => $clinic->schedule,
                 'is_24_7' => (bool) $clinic->is_24_7,
                 'parsed' => $parsed ? ['id' => $parsed->id, 'source_url' => 'https://yandex.ru/maps/org/'.$parsed->external_id.'/', 'imported_at' => $parsed->imported_at?->toIso8601String()] : null,
+                'public_data_consent_at' => $clinic->public_data_consent_at?->toIso8601String(),
             ],
             'seoAuto' => $seo->auto($clinic),
             'statuses' => Clinic::STATUSES,
@@ -250,6 +252,23 @@ class ClinicController extends AdminController
         $clinic->delete();
 
         return redirect()->route('admin.clinics')->with('success', 'Клиника удалена.');
+    }
+
+    public function grantPublicDataConsent(Clinic $clinic): RedirectResponse
+    {
+        ClinicPublicData::grant($clinic);
+
+        return back()->with('success', 'Согласие на публикацию данных зафиксировано.');
+    }
+
+    public function revokePublicDataConsent(Clinic $clinic): RedirectResponse
+    {
+        if ($clinic->hasPublicDataConsent()) {
+            $clinic->forceFill(['public_data_consent_at' => null])->save();
+            Audit::log('clinic.public_data_consent_revoked', $clinic);
+        }
+
+        return back()->with('success', 'Согласие на публикацию данных отозвано.');
     }
 
     public function updatePhotoStyle(Request $request, Clinic $clinic): RedirectResponse

@@ -115,6 +115,7 @@ class ClinicCardPromoOffersTest extends TestCase
         $org = Organization::create(['owner_id' => $owner->id, 'name' => 'Org '.$slug]);
 
         return Clinic::create(array_merge([
+            'public_data_consent_at' => now(),
             'organization_id' => $org->id,
             'city_id' => $city->id,
             'name' => 'Clinic '.$slug,

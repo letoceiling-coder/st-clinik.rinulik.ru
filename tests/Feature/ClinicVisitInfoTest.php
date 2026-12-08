@@ -116,6 +116,7 @@ class ClinicVisitInfoTest extends TestCase
         $organization = Organization::create(['name' => 'Org '.uniqid(), 'status' => 'active']);
 
         return Clinic::create([
+            'public_data_consent_at' => now(),
             'organization_id' => $organization->id,
             'city_id' => app(CatalogRepository::class)->defaultCity()->id,
             'name' => 'Дентал-Медиа',

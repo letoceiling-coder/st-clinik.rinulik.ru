@@ -11,6 +11,7 @@ use App\Services\AppointmentBookingService;
 use App\Services\SensitiveTextGuard;
 use App\Services\Seo;
 use App\Services\SlotAvailabilityService;
+use App\Support\ClinicPublicData;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ class BookingController extends Controller
     {
         $clinic = $this->publishedClinic($slug);
         $clinic->load(['city:id,name,slug', 'clinicServices' => fn ($q) => $q->with('service:id,name,duration_min')->orderBy('price_from')]);
+        $restricted = ClinicPublicData::restricted($clinic);
         $user = $request->user();
 
         $branches = $clinic->organization_id
@@ -50,8 +52,9 @@ class BookingController extends Controller
                 'slug' => $clinic->slug,
                 'name' => $clinic->name,
                 'address' => $clinic->address,
-                'phone' => $clinic->phone,
+                'phone' => $restricted ? null : $clinic->phone,
                 'city' => $clinic->city ? ['name' => $clinic->city->name, 'slug' => $clinic->city->slug] : null,
+                'public_data_restricted' => $restricted,
             ],
             'branches' => $branches->map(fn (Clinic $b) => ['slug' => $b->slug, 'name' => $b->name, 'address' => $b->address])->values(),
             'services' => $clinic->clinicServices->filter(fn ($cs) => $cs->service)->map(fn ($cs) => [
@@ -241,7 +244,12 @@ class BookingController extends Controller
             'cancel_reason' => $a->cancel_reason,
             'can_cancel' => $a->canBeCancelledByPatient(),
             'can_reschedule' => $a->canBeRescheduledByPatient(),
-            'clinic' => $a->clinic ? ['slug' => $a->clinic->slug, 'name' => $a->clinic->name, 'address' => $a->clinic->address, 'phone' => $a->clinic->phone] : null,
+            'clinic' => $a->clinic ? [
+                'slug' => $a->clinic->slug,
+                'name' => $a->clinic->name,
+                'address' => $a->clinic->address,
+                'phone' => ($a->clinic->public_data_consent_at !== null) ? $a->clinic->phone : null,
+            ] : null,
             'doctor' => $a->doctor ? ['id' => $a->doctor->id, 'slug' => $a->doctor->slug, 'name' => $a->doctor->name, 'position' => $a->doctor->position] : null,
             'service' => $a->service ? ['id' => $a->service->id, 'name' => $a->service->name] : null,
         ];

@@ -13,6 +13,7 @@ use App\Services\ContentRevisionService;
 use App\Services\ModerationService;
 use App\Services\Monetization\ClinicSubscriptionService;
 use App\Services\ProfileMetrics;
+use App\Support\ClinicPublicData;
 use App\Support\Schedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,6 +104,7 @@ class BranchController extends CabinetController
         $clinic->specialties()->sync($data['specialty_ids'] ?? []);
         app(ClinicSubscriptionService::class)->assignDefaultIfNeeded($clinic);
         app(ProfileMetrics::class)->recalcClinic($clinic);
+        ClinicPublicData::grant($clinic);
 
         Audit::log('branch.created', $clinic);
         $request->session()->put('cabinet_branch', $clinic->id);
@@ -151,6 +153,7 @@ class BranchController extends CabinetController
         }
 
         $clinic->update(['status' => 'pending', 'moderation_note' => null]);
+        ClinicPublicData::grant($clinic->fresh());
         Audit::log('branch.submitted', $clinic);
         $this->notifyModerators($clinic);
 
@@ -213,6 +216,7 @@ class BranchController extends CabinetController
         }
 
         $moderation->publishClinic($clinic);
+        ClinicPublicData::grant($clinic->fresh());
 
         return back()->with('success', 'Филиал опубликован в каталоге.');
     }

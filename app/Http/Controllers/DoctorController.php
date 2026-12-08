@@ -26,7 +26,7 @@ class DoctorController extends Controller
         SchemaOrg $schema,
     ): Response {
         $doctor = $doctors->findPublishedBySlug($slug) ?? abort(404);
-        abort_unless($doctor->clinic?->status === 'published', 404);
+        abort_unless($doctor->clinic?->status === 'published' && $doctor->clinic->hasPublicDataConsent(), 404);
 
         if ($user = $request->user()) {
             HistoryEntry::create(['user_id' => $user->id, 'type' => 'view', 'entity_type' => 'doctor', 'entity_id' => $doctor->id]);

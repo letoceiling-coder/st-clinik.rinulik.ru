@@ -156,6 +156,7 @@ export interface ClinicCardData {
         icon?: string;
     }[];
     card_premium?: boolean;
+    public_data_restricted?: boolean;
 }
 
 export interface ClinicPostData {

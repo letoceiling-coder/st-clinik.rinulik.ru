@@ -224,14 +224,12 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                         </div>
                     </header>
 
-                    {ownership && !ownership.claimed && !preview ? (
+                    {clinic.public_data_restricted && !preview ? (
                         <Alert tone="muted" icon="info">
-                            Данные собраны из открытых источников, клиника их пока не подтвердила. Цены и расписание уточняйте по телефону.{' '}
-                            {ownership.claim_url ? (
-                                <Link href={ownership.claim_url} className="link">
-                                    Это ваша клиника?
-                                </Link>
-                            ) : null}
+                            Название и адрес взяты из открытых источников. Клиника ещё не подтвердила карточку.{' '}
+                            <Link href={ownership?.claim_url ?? `/clinics/${clinic.slug}/claim`} className="link">
+                                Это ваша клиника?
+                            </Link>
                         </Alert>
                     ) : null}
 
@@ -252,9 +250,29 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                             </span>
                         </div>
                     ) : null}
-                    <Button size="lg" block disabled={isPreview} onClick={() => open()}>
-                        Записаться онлайн
-                    </Button>
+                    {clinic.public_data_restricted ? (
+                        <Button
+                            size="lg"
+                            block
+                            disabled={isPreview}
+                            onClick={() =>
+                                lead.callback({
+                                    slug: clinic.slug,
+                                    name: clinic.name,
+                                    phone: null,
+                                    doctors: review_options.doctors,
+                                    services: review_options.services,
+                                    source: 'clinic_callback',
+                                })
+                            }
+                        >
+                            Перезвоните мне
+                        </Button>
+                    ) : (
+                        <Button size="lg" block disabled={isPreview} onClick={() => open()}>
+                            Записаться онлайн
+                        </Button>
+                    )}
                     {visit?.response ? (
                         <p className="booking__response">
                             <Icon name="flash" size={16} />
@@ -628,9 +646,27 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                             <Icon name="phone" size={20} />
                         </a>
                     ) : null}
-                    <Button size="sm" onClick={() => open()}>
-                        Записаться
-                    </Button>
+                    {clinic.public_data_restricted ? (
+                        <Button
+                            size="sm"
+                            onClick={() =>
+                                lead.callback({
+                                    slug: clinic.slug,
+                                    name: clinic.name,
+                                    phone: null,
+                                    doctors: review_options.doctors,
+                                    services: review_options.services,
+                                    source: 'clinic_callback',
+                                })
+                            }
+                        >
+                            Перезвоните мне
+                        </Button>
+                    ) : (
+                        <Button size="sm" onClick={() => open()}>
+                            Записаться
+                        </Button>
+                    )}
                 </div>
             </div>
         </div>

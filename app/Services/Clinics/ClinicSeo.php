@@ -4,6 +4,7 @@ namespace App\Services\Clinics;
 
 use App\Models\Clinic;
 use App\Services\Seo;
+use App\Support\ClinicPublicData;
 use App\Support\Text;
 
 /**
@@ -19,7 +20,9 @@ class ClinicSeo
     {
         $clinic->loadMissing('city:id,name');
         $reviews = (int) $clinic->reviews_count;
-        $doctors = (int) ($clinic->doctors_count ?? $clinic->doctors()->published()->count());
+        $doctors = ClinicPublicData::restricted($clinic)
+            ? 0
+            : (int) ($clinic->doctors_count ?? $clinic->doctors()->published()->count());
 
         return [
             'name' => $clinic->name,

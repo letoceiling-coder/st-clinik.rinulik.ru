@@ -100,6 +100,7 @@ class ClinicCardBonusManagementTest extends TestCase
         $city = City::query()->firstOrFail();
 
         return Clinic::create([
+            'public_data_consent_at' => now(),
             'organization_id' => $org->id,
             'city_id' => $city->id,
             'name' => 'Bonus Clinic',

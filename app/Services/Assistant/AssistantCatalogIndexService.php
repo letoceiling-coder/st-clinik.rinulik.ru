@@ -5,9 +5,9 @@ namespace App\Services\Assistant;
 use App\Models\AssistantKbChunk;
 use App\Models\Clinic;
 use App\Models\Doctor;
+use App\Support\ClinicPublicData;
 use App\Support\PgVector;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /** Индекс опубликованных клиник и врачей для семантического search_knowledge. */
 class AssistantCatalogIndexService
@@ -37,7 +37,7 @@ class AssistantCatalogIndexService
 
     public function indexClinic(Clinic $clinic): int
     {
-        if ($clinic->status !== 'published') {
+        if ($clinic->status !== 'published' || ClinicPublicData::restricted($clinic)) {
             AssistantKbChunk::query()
                 ->where('source_type', AssistantKbChunk::SOURCE_CLINIC)
                 ->where('source_id', $clinic->id)
@@ -55,8 +55,6 @@ class AssistantCatalogIndexService
             ->implode('; ');
 
         $body = trim(collect([
-            $clinic->tagline,
-            Str::limit(strip_tags((string) $clinic->description), 1200),
             $clinic->address,
             $priceLines !== '' ? 'Услуги и цены: '.$priceLines : null,
         ])->filter()->implode("\n"));
@@ -74,7 +72,9 @@ class AssistantCatalogIndexService
 
     public function indexDoctor(Doctor $doctor): int
     {
-        if ($doctor->status !== 'published') {
+        $doctor->loadMissing(['clinic:id,name,city_id,slug,public_data_consent_at', 'specialties:id,name']);
+
+        if ($doctor->status !== 'published' || ($doctor->clinic !== null && ClinicPublicData::restricted($doctor->clinic))) {
             AssistantKbChunk::query()
                 ->where('source_type', AssistantKbChunk::SOURCE_DOCTOR)
                 ->where('source_id', $doctor->id)
@@ -82,8 +82,6 @@ class AssistantCatalogIndexService
 
             return 0;
         }
-
-        $doctor->loadMissing(['clinic:id,name,city_id,slug', 'specialties:id,name']);
 
         $title = $doctor->name;
         $body = trim(collect([

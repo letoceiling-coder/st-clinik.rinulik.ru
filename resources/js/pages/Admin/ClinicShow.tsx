@@ -36,6 +36,7 @@ interface Clinic {
     schedule: Record<string, { open: string; close: string }> | null;
     is_24_7: boolean;
     parsed: { id: number; source_url: string; imported_at: string | null } | null;
+    public_data_consent_at: string | null;
 }
 
 const DAYS: Record<string, string> = { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
@@ -159,6 +160,41 @@ export default function ClinicShow({
                     <div>
                         <dt>Владелец</dt>
                         <dd>{clinic.owner ? `${clinic.owner.name} · ${clinic.owner.email}` : 'Не подключён — клиника добавлена без владельца'}</dd>
+                    </div>
+                    <div>
+                        <dt>Согласие на публикацию данных</dt>
+                        <dd className="row row--wrap" style={{ gap: 8, alignItems: 'center' }}>
+                            <span>
+                                {clinic.public_data_consent_at
+                                    ? `есть ${new Date(clinic.public_data_consent_at).toLocaleDateString('ru-RU')}`
+                                    : 'нет'}
+                            </span>
+                            {clinic.public_data_consent_at ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={async () =>
+                                        (await confirmDialog({
+                                            title: 'Отозвать согласие?',
+                                            message: 'Контакты и описание клиники снова скроются в открытом каталоге.',
+                                            confirmLabel: 'Отозвать',
+                                            danger: true,
+                                        })) && router.delete(`/admin/clinics/${clinic.id}/public-data-consent`, { preserveScroll: true })
+                                    }
+                                >
+                                    Отозвать
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => router.post(`/admin/clinics/${clinic.id}/public-data-consent`, {}, { preserveScroll: true })}
+                                >
+                                    Зафиксировать согласие
+                                </Button>
+                            )}
+                        </dd>
                     </div>
                     <div>
                         <dt>Контакты</dt>

@@ -366,6 +366,8 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
         Route::delete('/clinics/{clinic}', [Admin\ClinicController::class, 'destroy'])->name('clinics.destroy');
         Route::post('/clinics/{clinic}/photo-style', [Admin\ClinicController::class, 'updatePhotoStyle'])->name('clinics.photo-style');
         Route::post('/clinics/{clinic}/generate-photos', [Admin\ClinicController::class, 'generatePhotos'])->name('clinics.generate-photos');
+        Route::post('/clinics/{clinic}/public-data-consent', [Admin\ClinicController::class, 'grantPublicDataConsent'])->name('clinics.public-data-consent');
+        Route::delete('/clinics/{clinic}/public-data-consent', [Admin\ClinicController::class, 'revokePublicDataConsent'])->name('clinics.public-data-consent.revoke');
     });
 
     Route::middleware('perm:admin.doctors')->group(function () {

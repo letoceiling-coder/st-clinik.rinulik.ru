@@ -36,7 +36,9 @@ class Doctor extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('doctors.status', 'published');
+        return $query
+            ->where('doctors.status', 'published')
+            ->whereHas('clinic', fn (Builder $clinic) => $clinic->published()->whereNotNull('clinics.public_data_consent_at'));
     }
 
     public function getRouteKeyName(): string

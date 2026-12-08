@@ -263,6 +263,7 @@ class OnlineBookingTest extends TestCase
         $org = Organization::create(['owner_id' => $owner->id, 'name' => 'Org']);
         $city = City::query()->firstOrFail();
         $clinic = Clinic::create([
+            'public_data_consent_at' => now(),
             'organization_id' => $org->id,
             'city_id' => $city->id,
             'name' => 'Клиника записи',

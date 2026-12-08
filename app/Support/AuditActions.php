@@ -63,6 +63,8 @@ final class AuditActions
         'clinic.photos_generated' => 'Сгенерированы фото-иллюстрации клиники',
         'clinic.updated' => 'Изменена клиника',
         'clinic.deleted' => 'Удалена клиника',
+        'clinic.public_data_consent' => 'Согласие на публикацию данных клиники',
+        'clinic.public_data_consent_revoked' => 'Отозвано согласие на публикацию данных клиники',
         'doctor.created' => 'Добавлен врач',
         'doctor.updated' => 'Изменён врач',
         'doctor.deleted' => 'Удалён врач',

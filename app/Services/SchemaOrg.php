@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Clinic;
 use App\Models\Doctor;
 use App\Models\Review;
+use App\Support\ClinicPublicData;
 use App\Support\Schedule;
 use Illuminate\Support\Collection;
 
@@ -74,14 +75,16 @@ class SchemaOrg
             'priceSpecification' => ['@type' => 'PriceSpecification', 'minPrice' => $cs->price_from, 'priceCurrency' => 'RUB'],
         ])->values()->all();
 
+        $restricted = ClinicPublicData::restricted($c);
+
         return array_filter([
             '@context' => 'https://schema.org',
             '@type' => ['MedicalClinic', 'Dentist'],
             '@id' => route('clinics.show', $c->slug).'#clinic',
             'name' => $c->name,
             'url' => route('clinics.show', $c->slug),
-            'description' => $c->tagline,
-            'telephone' => $c->phone,
+            'description' => $restricted ? null : $c->tagline,
+            'telephone' => $restricted ? null : $c->phone,
             'medicalSpecialty' => 'https://schema.org/Dentistry',
             'isAcceptingNewPatients' => true,
             'address' => [
@@ -98,7 +101,7 @@ class SchemaOrg
             'priceRange' => $c->min_price ? 'от '.$c->min_price.' ₽' : null,
             'paymentAccepted' => implode(', ', $c->payment_methods ?? []),
             'makesOffer' => $offers ?: null,
-            'employee' => $c->doctors->take(6)->map(fn ($d) => ['@type' => 'Physician', 'name' => $d->name, 'url' => route('doctors.show', $d->slug)])->values()->all() ?: null,
+            'employee' => $restricted ? null : ($c->doctors->take(6)->map(fn ($d) => ['@type' => 'Physician', 'name' => $d->name, 'url' => route('doctors.show', $d->slug)])->values()->all() ?: null),
             'aggregateRating' => $this->aggregate((float) $c->rating, (int) $c->reviews_count),
             'review' => $reviews->take(5)->map(fn ($r) => $this->review($r))->values()->all() ?: null,
         ]);
@@ -107,6 +110,8 @@ class SchemaOrg
     /** @param Collection<int,Review> $reviews */
     public function doctor(Doctor $d, Collection $reviews): array
     {
+        $clinicRestricted = $d->clinic !== null && ClinicPublicData::restricted($d->clinic);
+
         return array_filter([
             '@context' => 'https://schema.org',
             '@type' => 'Physician',
@@ -117,7 +122,7 @@ class SchemaOrg
             'description' => $d->bio,
             'medicalSpecialty' => 'https://schema.org/Dentistry',
             'knowsAbout' => $d->specialties->pluck('name')->all() ?: null,
-            'telephone' => $d->clinic?->phone,
+            'telephone' => $clinicRestricted ? null : $d->clinic?->phone,
             'worksFor' => $d->clinic ? [
                 '@type' => 'MedicalClinic', 'name' => $d->clinic->name, 'url' => route('clinics.show', $d->clinic->slug),
                 'address' => ['@type' => 'PostalAddress', 'streetAddress' => $d->clinic->address, 'addressLocality' => $d->clinic->city?->name, 'addressCountry' => 'RU'],

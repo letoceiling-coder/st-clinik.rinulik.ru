@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\Offers\DemoSession;
 use App\Services\Offers\OfferService;
+use App\Support\ClinicPublicData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -93,6 +94,7 @@ class OrganizationClaimService
                 if ($offer !== null) {
                     $this->offerService->markConnected($offer, $user);
                 }
+                ClinicPublicData::grant($clinic->fresh());
 
                 return $own->fresh();
             }
@@ -111,6 +113,7 @@ class OrganizationClaimService
                 $this->offerService->markConnected($offer, $user);
             }
             $this->logTransfer($offer, $clinic, $user);
+            ClinicPublicData::grant($clinic->fresh());
 
             return $org->fresh();
         });

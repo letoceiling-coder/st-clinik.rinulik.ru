@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Services\ClinicCardBonusService;
 use App\Support\ClinicCardPromos;
+use App\Support\ClinicPublicData;
 use App\Support\ClinicPublicPhotos;
 use App\Support\Schedule;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class ClinicResource extends JsonResource
     public function toArray(Request $request): array
     {
         $c = $this->resource;
+        $restricted = ClinicPublicData::restricted($c);
         $services = $c->relationLoaded('clinicServices') ? $c->clinicServices : collect();
         $priced = $services->filter(fn ($s) => $s->relationLoaded('service') && $s->service && $s->price_from > 0);
         $popular = $priced->filter(fn ($s) => $s->service->is_popular);
@@ -28,17 +30,17 @@ class ClinicResource extends JsonResource
             'id' => $c->id,
             'slug' => $c->slug,
             'name' => $c->name,
-            'tagline' => $c->tagline,
+            'tagline' => $restricted ? null : $c->tagline,
             'address' => $c->address,
             'district' => $c->district?->name,
             'metro' => $c->metro,
             'lat' => $c->lat,
             'lng' => $c->lng,
             'city' => $c->relationLoaded('city') && $c->city ? ['slug' => $c->city->slug, 'name' => $c->city->name, 'name_in' => $c->city->name_in] : null,
-            'phone' => $c->phone,
+            'phone' => $restricted ? null : $c->phone,
             'rating' => (float) $c->rating,
             'reviews_count' => (int) $c->reviews_count,
-            'doctors_count' => (int) $c->doctors_count,
+            'doctors_count' => $restricted ? 0 : (int) $c->doctors_count,
             'min_price' => $c->min_price,
             'is_verified' => (bool) $c->is_verified,
             'is_promoted' => (bool) ($c->is_promoted ?? false),
@@ -46,7 +48,7 @@ class ClinicResource extends JsonResource
             'accepts_children' => (bool) $c->accepts_children,
             'children_age_from' => $c->children_age_from,
             'same_day' => $bonusService->hasSameDayFeature($c),
-            'same_day_offer' => $bonusService->sameDayOfferDetail($c),
+            'same_day_offer' => $restricted ? null : $bonusService->sameDayOfferDetail($c),
             'has_installment' => (bool) $c->has_installment,
             'installment_months' => $c->installment_months,
             'accepts_dms' => (bool) $c->accepts_dms,
@@ -57,9 +59,9 @@ class ClinicResource extends JsonResource
             'has_microscope' => (bool) $c->has_microscope,
             'has_ct' => (bool) $c->has_ct,
             'art_seed' => $c->art_seed,
-            'achievements' => array_slice($c->achievements ?? [], 0, 2),
+            'achievements' => $restricted ? [] : array_slice($c->achievements ?? [], 0, 2),
             'license' => [
-                'number' => $c->license_number,
+                'number' => $restricted ? null : $c->license_number,
                 'confirmed' => $c->relationLoaded('documents')
                     ? $c->documents->where('type', 'license')->where('status', 'approved')->isNotEmpty()
                     : (bool) $c->is_verified,
@@ -69,15 +71,16 @@ class ClinicResource extends JsonResource
             'specialties' => $c->relationLoaded('specialties') ? $c->specialties->take(4)->map(fn ($s) => ['name' => $s->name, 'slug' => $s->slug])->values() : [],
             'top_services' => $top->map(fn ($s) => ['name' => $s->service->name, 'slug' => $s->service->slug, 'price_from' => $s->price_from])->values(),
             'services_count' => $priced->count(),
-            'doctors_preview' => $c->relationLoaded('doctors') ? $c->doctors->take(3)->map(fn ($d) => [
+            'doctors_preview' => $restricted || ! $c->relationLoaded('doctors') ? [] : $c->doctors->take(3)->map(fn ($d) => [
                 'slug' => $d->slug, 'name' => $d->name, 'position' => $d->position, 'art_seed' => $d->art_seed, 'rating' => (float) $d->rating,
                 'photo_url' => $d->photo_path ? Storage::disk('public')->url($d->photo_path) : null,
-            ])->values() : [],
+            ])->values(),
             'photos' => $c->relationLoaded('photos')
                 ? ClinicPublicPhotos::visible($c->photos, $c)->take(8)->map(fn ($p) => ClinicPublicPhotos::toArray($p))->values()
                 : [],
-            'promo_offers' => ClinicCardPromos::forClinic($c),
-            'card_premium' => ClinicCardPromos::isPremium($c),
+            'promo_offers' => $restricted ? [] : ClinicCardPromos::forClinic($c),
+            'card_premium' => $restricted ? false : ClinicCardPromos::isPremium($c),
+            'public_data_restricted' => $restricted,
         ];
     }
 }

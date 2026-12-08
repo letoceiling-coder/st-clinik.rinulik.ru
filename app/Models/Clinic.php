@@ -85,7 +85,13 @@ class Clinic extends Model
             'has_microscope' => 'boolean',
             'has_ct' => 'boolean',
             'outreach_opt_out_at' => 'datetime',
+            'public_data_consent_at' => 'datetime',
         ];
+    }
+
+    public function hasPublicDataConsent(): bool
+    {
+        return $this->public_data_consent_at !== null;
     }
 
     public function searchableParts(): array
