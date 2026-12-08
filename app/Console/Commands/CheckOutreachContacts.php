@@ -19,6 +19,9 @@ class CheckOutreachContacts extends Command
                             {--limit=50}
                             {--channels=telegram,whatsapp,max}';
 
+    /** Короткие паузы между проверками выжидаем; дневной лимит останавливает команду. */
+    private const MAX_INLINE_WAIT = 60;
+
     protected $description = 'Проверяет контакты клиник для outreach (без отправки сообщений)';
 
     public function handle(PhonePresenceChecker $presence, ContactValidator $validator): int
@@ -52,6 +55,10 @@ class CheckOutreachContacts extends Command
             }
 
             $phoneResult = $presence->checkClinic($clinic, $channels);
+            while ($phoneResult['pause'] !== null && $phoneResult['wait'] <= self::MAX_INLINE_WAIT) {
+                sleep(max(1, $phoneResult['wait']));
+                $phoneResult = $presence->checkClinic($clinic, $channels);
+            }
             $phonesChecked += count($phoneResult['rows']);
             foreach ($phoneResult['rows'] as $row) {
                 $this->line("{$clinic->id}: {$row['phone']} tg=".json_encode($row['telegram']).' wa='.json_encode($row['whatsapp']).' max='.json_encode($row['max']));

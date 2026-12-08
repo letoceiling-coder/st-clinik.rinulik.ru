@@ -20,12 +20,13 @@ class PhonePresenceChecker
 
     /**
      * @param  list<string>  $channels
-     * @return array{rows: list<array{phone: string, telegram: bool|null|string, whatsapp: bool|null|string, max: bool|null|string, note: string|null}>, pause: string|null}
+     * @return array{rows: list<array{phone: string, telegram: bool|null|string, whatsapp: bool|null|string, max: bool|null|string, note: string|null}>, pause: string|null, wait: int}
      */
     public function checkClinic(Clinic $clinic, array $channels = ['telegram', 'whatsapp', 'max']): array
     {
         $rows = [];
         $pause = null;
+        $pauseSeconds = 0;
         $phones = $this->collectPhones($clinic);
 
         foreach ($phones as $entry) {
@@ -58,6 +59,7 @@ class PhonePresenceChecker
                 $wait = $this->guard->wait('phone_check', $channel);
                 if ($wait > 0) {
                     $pause = "Проверка приостановлена: подождите {$wait} с";
+                    $pauseSeconds = $wait;
 
                     break 2;
                 }
@@ -82,7 +84,7 @@ class PhonePresenceChecker
             $rows[] = $row;
         }
 
-        return ['rows' => $rows, 'pause' => $pause];
+        return ['rows' => $rows, 'pause' => $pause, 'wait' => $pauseSeconds];
     }
 
     /**
