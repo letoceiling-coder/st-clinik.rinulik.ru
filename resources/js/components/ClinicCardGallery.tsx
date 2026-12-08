@@ -19,15 +19,20 @@ function ClinicCardSlide({
     priority?: boolean;
     eager?: boolean;
 }) {
+    const alt = slide.is_illustration ? `${slide.caption ?? clinic.name} (иллюстрация)` : (slide.caption ?? clinic.name);
+
     if (slide.url) {
         return (
-            <DemoImg
-                src={slide.url}
-                alt={slide.caption ?? clinic.name}
-                loading={priority || eager ? 'eager' : 'lazy'}
-                className="clinic-card__photo"
-                aspect="unset"
-            />
+            <div className="clinic-card__photo-wrap">
+                <DemoImg
+                    src={slide.url}
+                    alt={alt}
+                    loading={priority || eager ? 'eager' : 'lazy'}
+                    className="clinic-card__photo"
+                    aspect="unset"
+                />
+                {slide.is_illustration ? <span className="photo-illustration-badge">Иллюстрация</span> : null}
+            </div>
         );
     }
 

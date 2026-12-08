@@ -109,7 +109,7 @@ class ModerationQueue
                 'body_label' => 'Описание',
                 'gallery' => $c->photos->take(8)->map(fn (ClinicPhoto $p) => [
                     'id' => $p->id,
-                    'url' => $p->path ? Storage::disk('public')->url($p->path) : null,
+                    'url' => $p->url(),
                     'status' => $p->status,
                 ])->filter(fn (array $p) => $p['url'] !== null)->values()->all(),
                 'gallery_total' => $c->photos->count(),
@@ -281,7 +281,7 @@ class ModerationQueue
                 return $this->item('photo', $p->id, $p->caption ?: 'Фото: '.mb_strtolower($kind), $p->clinic, $p->created_at, [
                     'facts' => $this->facts(['Раздел галереи' => $kind, 'Подпись' => $p->caption ?: 'без подписи']),
                     'media' => $p->path
-                        ? ['kind' => 'image', 'url' => Storage::disk('public')->url($p->path), 'caption' => $kind]
+                        ? ['kind' => 'image', 'url' => $p->url(), 'caption' => $kind]
                         : ['kind' => 'photo_art', 'seed' => $p->art_seed, 'photo_kind' => $p->kind, 'caption' => 'Файл не загружен — это демо-иллюстрация, на сайте покажется она'],
                 ]);
             })->all();

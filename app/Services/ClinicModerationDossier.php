@@ -100,7 +100,7 @@ class ClinicModerationDossier
             ])->values(),
             'photos' => $clinic->photos->map(fn (ClinicPhoto $p) => [
                 'id' => $p->id,
-                'url' => $p->path ? Storage::disk('public')->url($p->path) : null,
+                'url' => $p->url(),
                 'art_seed' => $p->art_seed,
                 'kind' => $p->kind,
                 'kind_label' => MediaController::PHOTO_KINDS[$p->kind] ?? 'Другое',

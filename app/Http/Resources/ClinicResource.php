@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Services\ClinicCardBonusService;
 use App\Support\ClinicCardPromos;
+use App\Support\ClinicPublicPhotos;
 use App\Support\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -72,12 +73,9 @@ class ClinicResource extends JsonResource
                 'slug' => $d->slug, 'name' => $d->name, 'position' => $d->position, 'art_seed' => $d->art_seed, 'rating' => (float) $d->rating,
                 'photo_url' => $d->photo_path ? Storage::disk('public')->url($d->photo_path) : null,
             ])->values() : [],
-            'photos' => $c->relationLoaded('photos') ? $c->photos->take(8)->map(fn ($p) => [
-                'kind' => $p->kind,
-                'caption' => $p->caption,
-                'art_seed' => $p->art_seed,
-                'url' => $p->path ? '/storage/'.$p->path : null,
-            ])->values() : [],
+            'photos' => $c->relationLoaded('photos')
+                ? ClinicPublicPhotos::visible($c->photos, $c)->take(8)->map(fn ($p) => ClinicPublicPhotos::toArray($p))->values()
+                : [],
             'promo_offers' => ClinicCardPromos::forClinic($c),
             'card_premium' => ClinicCardPromos::isPremium($c),
         ];

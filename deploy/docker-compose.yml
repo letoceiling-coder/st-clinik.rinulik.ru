@@ -61,7 +61,7 @@ services:
     user: www-data
     environment:
       CONTAINER_ROLE: worker
-    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--backoff=10", "--max-time=3600"]
+    command: ["php", "artisan", "queue:work", "--queue=default,media", "--sleep=1", "--tries=3", "--backoff=10", "--max-time=3600"]
     depends_on:
       - app
 

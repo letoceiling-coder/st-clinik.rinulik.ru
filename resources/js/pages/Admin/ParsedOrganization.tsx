@@ -457,7 +457,7 @@ export default function ParsedOrganizationPage({ organization: o, contacts, netw
             {o.photos.length > 0 ? (
                 <Panel title={`Фото из Яндекс Карт · ${o.photos_count}`}>
                     <p className="text-xs text-muted">
-                        Превью по ссылкам Яндекса. В галерею клиники фото скачиваются при импорте как черновик (до 10 шт.).
+                        Превью из Яндекса только для сверки. На сайт они не попадают: при импорте генерируются фото-иллюстрации в стиле МирКлиник.
                     </p>
                     <ul className="parser-photos">
                         {o.photos.map((p, i) => (

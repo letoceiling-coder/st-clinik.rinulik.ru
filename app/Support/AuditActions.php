@@ -59,6 +59,8 @@ final class AuditActions
         'campaigns.recipient_marked' => 'Кампания КП: отмечен получатель',
         'clinic.created_by_admin' => 'Клиника создана администратором',
         'clinic.profile_updated_by_admin' => 'Профиль клиники изменён администратором',
+        'clinic.photo_style_updated' => 'Изменён стиль фото-иллюстраций на сайте',
+        'clinic.photos_generated' => 'Сгенерированы фото-иллюстрации клиники',
         'clinic.updated' => 'Изменена клиника',
         'clinic.deleted' => 'Удалена клиника',
         'doctor.created' => 'Добавлен врач',

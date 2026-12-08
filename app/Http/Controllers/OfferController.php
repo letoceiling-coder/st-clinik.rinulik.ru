@@ -24,6 +24,7 @@ use App\Services\Offers\OfferSettings;
 use App\Services\Offers\OptOutService;
 use App\Services\Organization\OrganizationClaimService;
 use App\Services\Seo;
+use App\Support\ClinicPublicPhotos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -113,7 +114,7 @@ class OfferController extends Controller
     private function prepared(Clinic $clinic, ?ParsedOrganization $parsed): array
     {
         $services = $clinic->clinicServices->count();
-        $photos = $clinic->photos->count();
+        $photos = ClinicPublicPhotos::visible($clinic->photos, $clinic)->count();
         $specialties = $clinic->specialties->count();
 
         return [

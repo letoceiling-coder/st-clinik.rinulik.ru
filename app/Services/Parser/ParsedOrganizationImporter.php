@@ -2,7 +2,7 @@
 
 namespace App\Services\Parser;
 
-use App\Jobs\ImportParsedOrganizationPhotos;
+use App\Jobs\GenerateClinicPhotosJob;
 use App\Models\Clinic;
 use App\Models\Organization;
 use App\Models\OrganizationContact;
@@ -89,8 +89,10 @@ class ParsedOrganizationImporter
 
         $this->prices->import($clinic, $parsed->raw ?? []);
         $this->metrics->recalcClinic($clinic);
-        if ($withPhotos && $photos !== []) {
-            ImportParsedOrganizationPhotos::dispatch($clinic->id, $photos);
+        if ($withPhotos) {
+            foreach (array_keys(config('clinic-photos.styles', [])) as $style) {
+                GenerateClinicPhotosJob::dispatch($clinic->id, $style);
+            }
         }
         Audit::log('parser.imported', $clinic, ['parsed_organization_id' => $parsed->id, 'name' => $parsed->name]);
 

@@ -24,6 +24,34 @@ class IntegrationSettings
                 }
             }
         }
+
+        $this->applyMediaDiskCredentialsFromBackups();
+    }
+
+    /**
+     * Если у диска media не заданы ключи (или endpoint/region), подставляет их с диска backups.
+     * Позволяет не дублировать Access key в центре интеграций.
+     */
+    public function applyMediaDiskCredentialsFromBackups(): void
+    {
+        $patches = [];
+
+        if (! filled(config('filesystems.disks.media.key'))) {
+            $patches['filesystems.disks.media.key'] = config('filesystems.disks.backups.key');
+        }
+        if (! filled(config('filesystems.disks.media.secret'))) {
+            $patches['filesystems.disks.media.secret'] = config('filesystems.disks.backups.secret');
+        }
+        if (! filled(config('filesystems.disks.media.endpoint'))) {
+            $patches['filesystems.disks.media.endpoint'] = config('filesystems.disks.backups.endpoint');
+        }
+        if (! filled(config('filesystems.disks.media.region'))) {
+            $patches['filesystems.disks.media.region'] = config('filesystems.disks.backups.region');
+        }
+
+        if ($patches !== []) {
+            config($patches);
+        }
     }
 
     /** Значение интеграции по dot-пути runtime config (например services.yandex.maps_api_key). */

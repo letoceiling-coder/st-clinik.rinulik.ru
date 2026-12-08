@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Jobs\GenerateClinicPhotosJob;
 use App\Models\City;
 use App\Models\Clinic;
+use App\Models\ClinicPhoto;
 use App\Models\Doctor;
 use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\ParsedOrganization;
 use App\Services\Audit;
+use App\Services\ClinicPhotos\HarnessImageClient;
 use App\Services\Clinics\ClinicProfileForm;
 use App\Services\Clinics\ClinicSeo;
 use App\Services\ModerationService;
@@ -104,8 +107,27 @@ class ClinicController extends AdminController
     {
         $clinic->load(['city:id,name,slug', 'district:id,name', 'organization:id,name,status,owner_id', 'organization.owner:id,name,email']);
         $parsed = ParsedOrganization::query()->where('clinic_id', $clinic->id)->first(['id', 'name', 'external_id', 'imported_at']);
+        $styleConfig = config('clinic-photos.styles', []);
+        $generated = ClinicPhoto::query()
+            ->where('clinic_id', $clinic->id)
+            ->where('source', 'generated')
+            ->orderBy('sort')
+            ->get(['id', 'style', 'kind', 'path', 'disk', 'sort']);
 
         return $this->render('Admin/ClinicShow', $clinic->name, $profile->props($clinic) + [
+            'photoIllustrations' => [
+                'harness_configured' => HarnessImageClient::fromConfig()->configured(),
+                'photo_style' => $clinic->photo_style ?? (string) config('clinic-photos.default_style', 'light'),
+                'styles' => collect($styleConfig)->map(fn (array $meta, string $key) => [
+                    'key' => $key,
+                    'label' => $meta['label'] ?? $key,
+                    'count' => $generated->where('style', $key)->count(),
+                    'photos' => $generated->where('style', $key)->take(4)->map(fn (ClinicPhoto $p) => [
+                        'url' => $p->url(),
+                        'kind' => $p->kind,
+                    ])->values()->all(),
+                ])->values()->all(),
+            ],
             'clinic' => [
                 'id' => $clinic->id,
                 'name' => $clinic->name,
@@ -228,6 +250,38 @@ class ClinicController extends AdminController
         $clinic->delete();
 
         return redirect()->route('admin.clinics')->with('success', 'Клиника удалена.');
+    }
+
+    public function updatePhotoStyle(Request $request, Clinic $clinic): RedirectResponse
+    {
+        $styles = array_keys(config('clinic-photos.styles', []));
+        $data = $request->validate([
+            'photo_style' => ['required', 'string', 'in:'.implode(',', $styles)],
+        ]);
+
+        $clinic->update(['photo_style' => $data['photo_style']]);
+        Audit::log('clinic.photo_style_updated', $clinic, ['photo_style' => $data['photo_style']]);
+
+        return back()->with('success', 'Стиль фото на сайте сохранён.');
+    }
+
+    public function generatePhotos(Request $request, Clinic $clinic): RedirectResponse
+    {
+        if (! HarnessImageClient::fromConfig()->configured()) {
+            return back()->with('error', 'Генерация недоступна: не настроен harness в разделе «Интеграции».');
+        }
+
+        $styles = array_keys(config('clinic-photos.styles', []));
+        $data = $request->validate([
+            'style' => ['nullable', 'string', 'in:'.implode(',', $styles)],
+        ]);
+
+        $targets = isset($data['style']) ? [$data['style']] : $styles;
+        foreach ($targets as $style) {
+            GenerateClinicPhotosJob::dispatch($clinic->id, $style);
+        }
+
+        return back()->with('success', 'Генерация запущена, фото появятся через 1–3 минуты.');
     }
 
     public function doctors(Request $request): Response

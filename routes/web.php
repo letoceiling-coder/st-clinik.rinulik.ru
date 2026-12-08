@@ -363,6 +363,8 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
         Route::post('/clinics/{clinic}/organization/block', [Admin\ClinicController::class, 'blockOrganization'])->name('clinics.organization.block');
         Route::post('/clinics/{clinic}/organization/unblock', [Admin\ClinicController::class, 'unblockOrganization'])->name('clinics.organization.unblock');
         Route::delete('/clinics/{clinic}', [Admin\ClinicController::class, 'destroy'])->name('clinics.destroy');
+        Route::post('/clinics/{clinic}/photo-style', [Admin\ClinicController::class, 'updatePhotoStyle'])->name('clinics.photo-style');
+        Route::post('/clinics/{clinic}/generate-photos', [Admin\ClinicController::class, 'generatePhotos'])->name('clinics.generate-photos');
     });
 
     Route::middleware('perm:admin.doctors')->group(function () {

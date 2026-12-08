@@ -1366,6 +1366,25 @@
     min-width: 0;
     width: 100%;
 }
+.clinic-card__photo-wrap,
+.photo-illustration-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.photo-illustration-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--color-on-inverse, #fff);
+    background: color-mix(in srgb, var(--color-text, #111) 72%, transparent);
+    pointer-events: none;
+}
 .clinic-card__gallery {
     width: 100%;
     height: 100%;

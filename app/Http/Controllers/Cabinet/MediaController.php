@@ -27,7 +27,7 @@ class MediaController extends CabinetController
         return $this->render($request, 'Cabinet/Photos', 'Фотографии', [
             'photos' => ClinicPhoto::where('clinic_id', $branch->id)->orderBy('sort')->orderBy('id')->get()->map(fn (ClinicPhoto $p) => [
                 'id' => $p->id, 'kind' => $p->kind, 'caption' => $p->caption, 'status' => $p->status,
-                'url' => $p->path ? Storage::disk('public')->url($p->path) : null, 'art_seed' => $p->art_seed,
+                'url' => $p->url(), 'art_seed' => $p->art_seed,
             ]),
             'kinds' => self::PHOTO_KINDS,
         ]);
@@ -90,10 +90,9 @@ class MediaController extends CabinetController
         }
 
         if ($request->hasFile('photo')) {
-            if ($photo->path) {
-                Storage::disk('public')->delete($photo->path);
-            }
+            $photo->deleteStoredFile();
             $updates['path'] = $request->file('photo')->store("clinic-photos/{$photo->clinic_id}", 'public');
+            $updates['disk'] = null;
             $updates['status'] = 'pending';
         }
 
@@ -106,9 +105,7 @@ class MediaController extends CabinetController
     public function destroyPhoto(Request $request, ClinicPhoto $photo): RedirectResponse
     {
         $this->ownedBy($request, $photo);
-        if ($photo->path) {
-            Storage::disk('public')->delete($photo->path);
-        }
+        $photo->deleteStoredFile();
         $photo->delete();
         app(ProfileMetrics::class)->recalcClinic($this->branch($request));
 

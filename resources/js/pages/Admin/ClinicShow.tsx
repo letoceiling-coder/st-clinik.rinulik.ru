@@ -1,7 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import ClinicProfileFields, { useClinicProfileForm, type ClinicProfile, type ClinicProfileOptions } from '@/components/ClinicProfileFields';
-import { STATUS, StatusBadge } from '@/components/Dash';
+import { Panel, STATUS, StatusBadge } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Check, SelectField, TextArea, TextField } from '@/components/ui/Fields';
 import { Alert } from '@/components/ui/Misc';
@@ -40,6 +40,12 @@ interface Clinic {
 
 const DAYS: Record<string, string> = { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
 
+interface PhotoIllustrations {
+    harness_configured: boolean;
+    photo_style: string;
+    styles: { key: string; label: string; count: number; photos: { url: string | null; kind: string }[] }[];
+}
+
 function date(value: string | null): string {
     return value ? new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 }
@@ -58,8 +64,15 @@ export default function ClinicShow({
     statuses,
     seoAuto,
     branchForm,
+    photoIllustrations,
     ...options
-}: { clinic: Clinic; statuses: string[]; seoAuto: { title: string; description: string }; branchForm: ClinicProfile } & ClinicProfileOptions) {
+}: {
+    clinic: Clinic;
+    statuses: string[];
+    seoAuto: { title: string; description: string };
+    branchForm: ClinicProfile;
+    photoIllustrations: PhotoIllustrations;
+} & ClinicProfileOptions) {
     const settings = useForm({
         status: clinic.status,
         is_verified: clinic.is_verified,
@@ -67,6 +80,7 @@ export default function ClinicShow({
         seo_title: clinic.seo_title ?? '',
         seo_description: clinic.seo_description ?? '',
     });
+    const photoStyleForm = useForm({ photo_style: photoIllustrations.photo_style });
     const { form: profile, prepare } = useClinicProfileForm(branchForm, options.propertyTypes);
 
     const saveProfile = (e: FormEvent) => {
@@ -182,6 +196,75 @@ export default function ClinicShow({
                     </Alert>
                 ) : null}
             </section>
+
+            <Panel title="Фото-иллюстрации">
+                {!photoIllustrations.harness_configured ? (
+                    <Alert tone="muted">Генерация недоступна: настройте harness в разделе «Интеграции».</Alert>
+                ) : null}
+                <p className="text-sm text-muted">На сайте показывается один стиль, пока нет загруженных фото клиники.</p>
+                <form
+                    className="stack"
+                    style={{ marginBottom: 16 }}
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        photoStyleForm.post(`/admin/clinics/${clinic.id}/photo-style`, { preserveScroll: true });
+                    }}
+                >
+                    <SelectField
+                        label="Стиль на сайте"
+                        value={photoStyleForm.data.photo_style}
+                        onChange={(e) => photoStyleForm.setData('photo_style', e.target.value)}
+                    >
+                        {photoIllustrations.styles.map((s) => (
+                            <option key={s.key} value={s.key}>
+                                {s.label}
+                            </option>
+                        ))}
+                    </SelectField>
+                    <Button type="submit" size="sm" variant="outline" loading={photoStyleForm.processing}>
+                        Сохранить стиль
+                    </Button>
+                </form>
+                <div className="stack" style={{ gap: 16 }}>
+                    {photoIllustrations.styles.map((s) => (
+                        <div key={s.key} className="stack">
+                            <div className="row row--between row--wrap" style={{ gap: 8 }}>
+                                <strong>
+                                    {s.label} · {s.count} фото
+                                </strong>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={!photoIllustrations.harness_configured}
+                                    onClick={() => router.post(`/admin/clinics/${clinic.id}/generate-photos`, { style: s.key }, { preserveScroll: true })}
+                                >
+                                    Сгенерировать
+                                </Button>
+                            </div>
+                            {s.photos.length > 0 ? (
+                                <div className="row row--wrap" style={{ gap: 8 }}>
+                                    {s.photos.map((p, i) =>
+                                        p.url ? (
+                                            <img key={i} src={p.url} alt="" width={120} height={90} loading="lazy" style={{ borderRadius: 8, objectFit: 'cover' }} />
+                                        ) : null,
+                                    )}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted">Ещё нет сгенерированных фото этого стиля.</p>
+                            )}
+                        </div>
+                    ))}
+                </div>
+                <Button
+                    type="button"
+                    className="mt-2"
+                    disabled={!photoIllustrations.harness_configured}
+                    onClick={() => router.post(`/admin/clinics/${clinic.id}/generate-photos`, {}, { preserveScroll: true })}
+                >
+                    Сгенерировать все стили
+                </Button>
+            </Panel>
 
             <form
                 className="card stack"

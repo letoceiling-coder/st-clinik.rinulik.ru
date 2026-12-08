@@ -117,4 +117,10 @@ return [
         'oauth_token' => env('YANDEX_METRIKA_OAUTH_TOKEN'),
     ],
 
+    'harness' => [
+        'base_url' => env('HARNESS_BASE_URL', 'https://harness.siteaccess.ru'),
+        'api_key' => env('HARNESS_API_KEY'),
+        'image_model' => env('HARNESS_IMAGE_MODEL', 'media-z-image-turbo'),
+    ],
+
 ];

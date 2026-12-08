@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\ImportParsedOrganizationPhotos;
+use App\Jobs\GenerateClinicPhotosJob;
 use App\Jobs\SyncParserOrganizationsJob;
 use App\Models\City;
 use App\Models\Clinic;
@@ -104,9 +104,8 @@ class ParserOrganizationsTest extends TestCase
         $this->assertSame('2001', $clinic->yandex_org_id);
         $this->assertNull($clinic->description);
         $this->assertSame($clinic->id, OrganizationContact::query()->where('parsed_organization_id', $parsed->id)->value('clinic_id'));
-        Queue::assertPushed(ImportParsedOrganizationPhotos::class, fn (ImportParsedOrganizationPhotos $job) => $job->photos === [
-            ['url' => 'https://avatars.mds.yandex.net/get-altay/1/photo/XXL', 'kind' => 'exterior'],
-        ]);
+        Queue::assertPushed(GenerateClinicPhotosJob::class, 3);
+        Queue::assertPushed(GenerateClinicPhotosJob::class, fn (GenerateClinicPhotosJob $job) => $job->clinicId === $clinic->id);
 
         $city = City::query()->findOrFail($clinic->city_id);
         $this->get("/{$city->slug}/clinics")->assertDontSee('Белый зуб');

@@ -10,6 +10,7 @@ use App\Models\PromotionPackage;
 use App\Models\Tariff;
 use App\Services\Monetization\MonetizationSettings;
 use App\Services\PromotionService;
+use App\Support\ClinicPublicPhotos;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -223,7 +224,7 @@ class OfferRenderer
             '{org.hours}' => (string) ($parsed?->hours ?? ''),
             '{org.categories}' => implode(', ', array_map('strval', (array) ($parsed?->categories ?? []))),
             '{org.services_count}' => (string) $clinic->clinicServices->count(),
-            '{org.photos_count}' => (string) $clinic->photos->count(),
+            '{org.photos_count}' => (string) ClinicPublicPhotos::visible($clinic->photos, $clinic)->count(),
             '{tariffs}' => $this->plansText(),
             '{promotions}' => $this->tariffs($cityId),
             '{trial_days}' => (string) $this->monetization->trialDays(),

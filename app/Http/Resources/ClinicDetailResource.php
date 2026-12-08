@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Clinic;
 use App\Models\ClinicPost;
+use App\Support\ClinicPublicPhotos;
 use App\Support\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -57,12 +58,7 @@ class ClinicDetailResource extends ClinicResource
             'parking' => $c->parking,
             'warranty' => $c->warranty,
             'routes' => $this->routes($c),
-            'photos' => $c->photos->map(fn ($p) => [
-                'kind' => $p->kind,
-                'caption' => $p->caption,
-                'art_seed' => $p->art_seed,
-                'url' => $p->path ? '/storage/'.$p->path : null,
-            ])->values(),
+            'photos' => ClinicPublicPhotos::visible($c->photos, $c)->map(fn ($p) => ClinicPublicPhotos::toArray($p))->values(),
             'doctors' => $c->doctors->map(fn ($d) => DoctorResource::make($d)->resolve($request))->values(),
             'prices' => $prices,
             'payment_methods' => $c->payment_methods ?? [],

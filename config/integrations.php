@@ -345,6 +345,28 @@ MD,
 MD,
         ],
 
+        'harness' => [
+            'category' => 'data',
+            'title' => 'Генерация фото (harness)',
+            'description' => 'Иллюстрации интерьеров клиник через harness.siteaccess.ru (бесплатные модели).',
+            'checkable' => false,
+            'fields' => [
+                'base_url' => ['label' => 'Базовый URL', 'type' => 'url', 'secret' => false, 'placeholder' => 'https://harness.siteaccess.ru'],
+                'api_key' => ['label' => 'API-ключ', 'type' => 'password', 'secret' => true],
+                'image_model' => ['label' => 'Модель генерации', 'type' => 'text', 'secret' => false, 'optional' => true, 'placeholder' => 'media-z-image-turbo'],
+            ],
+            'config' => [
+                'base_url' => 'services.harness.base_url',
+                'api_key' => 'services.harness.api_key',
+                'image_model' => 'services.harness.image_model',
+            ],
+            'instructions' => <<<'MD'
+1. Ключ создаётся в панели harness.siteaccess.ru.
+2. Используйте только **бесплатные** модели генерации изображений.
+3. Без ключа админка не запустит генерацию иллюстраций для клиник.
+MD,
+        ],
+
         'openrouter' => [
             'category' => 'data',
             'title' => 'OpenRouter (ассистент)',
@@ -456,6 +478,38 @@ MD,
 2. Создайте **приватный** бакет и сервисный аккаунт с правом записи только в него, выпустите статический ключ доступа.
 3. Отдельное правило жизненного цикла на бакете не требуется: после каждой ежедневной копии (03:30) из каталога `db/` удаляются дампы старше 7 дней. Другие файлы бакета не затрагиваются.
 4. **Проверить подключение** записывает, читает и удаляет тестовый файл. После настройки ежедневная копия базы будет загружаться в бакет.
+MD,
+        ],
+
+        'media_storage' => [
+            'category' => 'infra',
+            'title' => 'Хранилище фото (S3, Selectel)',
+            'description' => 'Сгенерированные фото клиник хранятся в публичном бакете и отдаются посетителям по прямой ссылке.',
+            'docs_url' => 'https://docs.selectel.ru/en/cloud/object-storage/',
+            'checkable' => false,
+            'fields' => [
+                'endpoint' => ['label' => 'Endpoint', 'type' => 'url', 'secret' => false, 'placeholder' => 'https://s3.ru-1.storage.selcloud.ru'],
+                'region' => ['label' => 'Регион', 'type' => 'text', 'secret' => false, 'placeholder' => 'ru-1'],
+                'bucket' => ['label' => 'Бакет', 'type' => 'text', 'secret' => false],
+                'url' => ['label' => 'Публичный адрес бакета', 'type' => 'url', 'secret' => false, 'help' => 'Например https://<id>.selstorage.ru или https://s3.ru-1.storage.selcloud.ru/<bucket>'],
+                'key' => ['label' => 'Access key ID', 'type' => 'password', 'secret' => true, 'optional' => true],
+                'secret' => ['label' => 'Secret access key', 'type' => 'password', 'secret' => true, 'optional' => true, 'help' => 'Пусто — берутся ключи из «Хранилище S3 для резервных копий»'],
+                'path_style' => ['label' => 'Path-style адреса (для MinIO и части провайдеров)', 'type' => 'checkbox', 'secret' => false],
+            ],
+            'config' => [
+                'endpoint' => 'filesystems.disks.media.endpoint',
+                'region' => 'filesystems.disks.media.region',
+                'bucket' => 'filesystems.disks.media.bucket',
+                'url' => 'filesystems.disks.media.url',
+                'key' => 'filesystems.disks.media.key',
+                'secret' => 'filesystems.disks.media.secret',
+                'path_style' => 'filesystems.disks.media.use_path_style_endpoint',
+            ],
+            'instructions' => <<<'MD'
+1. В [Selectel Object Storage](https://my.selectel.ru/) создайте **публичный** бакет для фото клиник (отдельно от приватного бакета резервных копий).
+2. Укажите имя бакета и **публичный URL**, по которому файлы доступны без подписи (виртуальный хостинг или path-style — см. подсказку к полю URL).
+3. Статический ключ доступа можно использовать тот же, что для резервных копий, или отдельный с правом записи только в этот бакет.
+4. После сохранения новые сгенерированные фото будут загружаться в бакет; уже загруженные локальные файлы останутся на сервере до перегенерации.
 MD,
         ],
 

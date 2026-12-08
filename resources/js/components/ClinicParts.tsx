@@ -14,16 +14,24 @@ export const PHOTO_KINDS: Record<string, string> = {
     team: 'Команда',
 };
 
+function photoAlt(photo: PhotoRef): string {
+    const base = photo.caption ?? PHOTO_KINDS[photo.kind] ?? 'Фото клиники';
+    return photo.is_illustration ? `${base} (иллюстрация)` : base;
+}
+
 function Photo({ photo, eager }: { photo: PhotoRef; eager?: boolean }) {
     return photo.url ? (
-        <img
-            src={photo.url}
-            alt={photo.caption ?? PHOTO_KINDS[photo.kind] ?? 'Фото клиники'}
-            width={960}
-            height={720}
-            loading={eager ? 'eager' : 'lazy'}
-            decoding="async"
-        />
+        <span className="photo-illustration-frame">
+            <img
+                src={photo.url}
+                alt={photoAlt(photo)}
+                width={960}
+                height={720}
+                loading={eager ? 'eager' : 'lazy'}
+                decoding="async"
+            />
+            {photo.is_illustration ? <span className="photo-illustration-badge">Иллюстрация</span> : null}
+        </span>
     ) : (
         <PhotoArt seed={photo.art_seed} kind={photo.kind} />
     );
