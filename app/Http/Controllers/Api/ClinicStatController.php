@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class ClinicStatController extends Controller
 {
-    public function store(Request $request, int $clinic, ClinicStatRecorder $recorder): JsonResponse
+    public function store(Request $request, int $clinicId, ClinicStatRecorder $recorder): JsonResponse
     {
         $data = $request->validate([
             'event' => ['required', 'string', Rule::in([
@@ -22,11 +22,11 @@ class ClinicStatController extends Controller
             ])],
         ]);
 
-        if (! Clinic::published()->whereKey($clinic)->exists()) {
+        if (! Clinic::published()->whereKey($clinicId)->exists()) {
             abort(404);
         }
 
-        $recorder->record($clinic, $data['event']);
+        $recorder->record($clinicId, $data['event']);
 
         return response()->json(['ok' => true]);
     }

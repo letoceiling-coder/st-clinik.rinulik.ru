@@ -26,7 +26,7 @@ class ClinicStatEventsTest extends TestCase
     private function publishedClinic(): Clinic
     {
         return Clinic::create([
-            'organization_id' => null,
+            'organization_id' => Organization::create(['name' => 'Stat org', 'status' => 'active'])->id,
             'city_id' => (int) City::query()->value('id'),
             'name' => 'Stat clinic',
             'slug' => 'stat-clinic-'.uniqid(),
@@ -88,7 +88,7 @@ class ClinicStatEventsTest extends TestCase
     public function test_api_unpublished_clinic_returns_404(): void
     {
         $clinic = Clinic::create([
-            'organization_id' => null,
+            'organization_id' => Organization::create(['name' => 'Stat org', 'status' => 'active'])->id,
             'city_id' => (int) City::query()->value('id'),
             'name' => 'Draft clinic',
             'slug' => 'draft-clinic-'.uniqid(),
@@ -102,7 +102,7 @@ class ClinicStatEventsTest extends TestCase
 
     public function test_logged_in_favorite_add_records_once_and_removal_does_not(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['status' => 'active']);
         $clinic = $this->publishedClinic();
         $payload = [
             'kind' => 'favorite',

@@ -103,6 +103,7 @@ final class AuditActions
         'organization.blocked' => 'Организация заблокирована',
         'organization.unblocked' => 'Организация разблокирована',
         'parser.imported' => 'Парсер: импорт организаций',
+        'parser.bulk_published' => 'Парсер: массовая публикация клиник',
         'parser.synced' => 'Парсер: синхронизация',
         'parser.sync_requested' => 'Парсер: запрошена синхронизация',
         'parser.status_changed' => 'Парсер: изменён статус организации',
@@ -123,6 +124,7 @@ final class AuditActions
         'payment.autorenew_failed' => 'Не удалось автопродлить тариф',
         'payment.settings_updated' => 'Изменены настройки монетизации и чеков',
         'photo.uploaded' => 'Загружено фото',
+        'photo.yandex_added' => 'Добавлено фото из Яндекс Карт',
         'photo.updated' => 'Изменено фото',
         'post.created' => 'Создана публикация',
         'post.updated' => 'Изменена публикация',
@@ -164,7 +166,7 @@ final class AuditActions
     private const VERBS = [
         'approve' => 'одобрено', 'approved' => 'одобрено', 'published' => 'опубликовано',
         'reject' => 'отклонено', 'rejected' => 'отклонено', 'hide' => 'скрыто', 'hidden' => 'скрыто',
-        'restore' => 'восстановлено', 'saved' => 'сохранено', 'deleted' => 'удалено', 'applied' => 'применено на сайте',
+        'restore' => 'восстановлено', 'saved' => 'сохранено', 'deleted' => 'удалено', 'applied' => 'применено на сайте', 'toggled' => 'переключено',
     ];
 
     /** Разделы журнала: префикс кода действия => название для фильтра. */

@@ -18,7 +18,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('/clinics', [V1Controller::class, 'clinicsIndex'])->name('clinics');
     Route::get('/clinics/by-ids', [V1Controller::class, 'clinicsByIds'])->name('clinics.by-ids');
     Route::get('/clinics/{slug}', [V1Controller::class, 'clinic'])->name('clinics.show');
-    Route::post('/clinics/{clinic}/stat', [ClinicStatController::class, 'store'])->whereNumber('clinic')->middleware('throttle:30,1')->name('clinics.stat');
+    Route::post('/clinics/{clinicId}/stat', [ClinicStatController::class, 'store'])->whereNumber('clinicId')->middleware('throttle:30,1')->name('clinics.stat');
     Route::get('/clinics/{slug}/doctors', [V1Controller::class, 'clinicDoctors'])->name('clinics.doctors');
     Route::get('/clinics/{slug}/reviews', [V1Controller::class, 'clinicReviews'])->name('clinics.reviews');
     Route::middleware('throttle:slots')->group(function () {

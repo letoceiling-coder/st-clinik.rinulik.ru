@@ -127,5 +127,4 @@ class ParsedOrganizationImporter
 
         return $candidate;
     }
-
 }
