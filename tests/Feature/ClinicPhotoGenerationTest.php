@@ -296,4 +296,12 @@ class ClinicPhotoGenerationTest extends TestCase
 
         return $admin;
     }
+
+    public function test_generation_services_resolve_from_the_container(): void
+    {
+        config(['services.harness.api_key' => 'test-key']);
+
+        $this->assertTrue(app(HarnessImageClient::class)->configured());
+        $this->assertInstanceOf(ClinicPhotoGenerator::class, app(ClinicPhotoGenerator::class));
+    }
 }

@@ -16,6 +16,7 @@ use App\Repositories\Eloquent\EloquentCatalogRepository;
 use App\Repositories\Eloquent\EloquentClinicRepository;
 use App\Repositories\Eloquent\EloquentDoctorRepository;
 use App\Repositories\Eloquent\EloquentReviewRepository;
+use App\Services\ClinicPhotos\HarnessImageClient;
 use App\Services\IntegrationSettings;
 use App\Services\Offers\DnsChecker;
 use App\Services\Parser\ParserMessengerClient;
@@ -45,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Seo::class);
         // Не singleton: ключ парсера читается из конфига в момент использования (центр интеграций, тесты).
         $this->app->bind(ParserMessengerClient::class, fn (): ParserMessengerClient => ParserMessengerClient::fromConfig());
+        // Ключ harness тоже из центра интеграций: клиент собирается из конфига при каждом использовании.
+        $this->app->bind(HarnessImageClient::class, fn (): HarnessImageClient => HarnessImageClient::fromConfig());
         $this->app->singleton(DnsChecker::class);
 
         // До boot всех провайдеров: пакетам (Sentry, почта, диски) нужны ключи из админки уже при их загрузке.
