@@ -11,6 +11,7 @@ class OfferContentLimits
         'telegram' => 'telegram_text',
         'max' => 'max_text',
         'vk' => 'vk_text',
+        'whatsapp' => 'whatsapp_text',
     ];
 
     /** @var array<string, string> */
@@ -18,6 +19,7 @@ class OfferContentLimits
         'telegram' => 'Telegram',
         'max' => 'MAX',
         'vk' => 'ВКонтакте',
+        'whatsapp' => 'WhatsApp',
     ];
 
     /**

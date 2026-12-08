@@ -239,6 +239,30 @@
     gap: 6px;
 }
 
+.offer-video__player {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-16);
+    background: #000;
+}
+.offer-video__player--wide {
+    aspect-ratio: 16 / 9;
+}
+.offer-video__player--tall {
+    display: none;
+    aspect-ratio: 9 / 16;
+    max-height: 80vh;
+    margin-inline: auto;
+}
+@media (max-width: 640px) {
+    .offer-video__player--wide {
+        display: none;
+    }
+    .offer-video__player--tall {
+        display: block;
+    }
+}
+
 .offer-extra {
     display: grid;
     gap: var(--space-3);

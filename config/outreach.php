@@ -14,6 +14,7 @@ return [
         'telegram_caption' => 1024,
         'vk' => 4096,
         'max' => 4000,
+        'whatsapp' => 4096,
         'email_subject_recommended' => 60,
         'email_preheader' => 150,
         'email_html_kb' => 90,
@@ -65,7 +66,7 @@ return [
             ],
         ],
     ],
-    'opt_out_line' => 'Не актуально? Ответьте «СТОП» — больше не напишем. Удалить клинику из каталога: {stop_link}',
+    'opt_out_line' => 'Не актуально? Ответьте «СТОП» — больше не напишем. Скрыть страницу и удалить данные клиники: {stop_link}',
     'deletion_grace_days' => 3,
     'recheck_days' => 30,
     'metric_min' => [

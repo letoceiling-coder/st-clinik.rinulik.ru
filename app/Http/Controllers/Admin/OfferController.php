@@ -483,6 +483,7 @@ class OfferController extends AdminController
             'telegram_text' => ['nullable', 'string', 'max:4000'],
             'max_text' => ['nullable', 'string', 'max:4000'],
             'vk_text' => ['nullable', 'string', 'max:4000'],
+            'whatsapp_text' => ['nullable', 'string', 'max:4000'],
             'email_preheader' => ['nullable', 'string', 'max:150'],
             'call_script' => ['nullable', 'string', 'max:4000'],
         ];

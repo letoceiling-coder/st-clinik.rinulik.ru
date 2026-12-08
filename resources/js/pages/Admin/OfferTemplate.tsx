@@ -18,9 +18,10 @@ type Field =
     | 'telegram_text'
     | 'max_text'
     | 'vk_text'
+    | 'whatsapp_text'
     | 'call_script';
 type Content = Record<Field, string>;
-type PreviewTab = 'web' | 'email' | 'sms' | 'messenger' | 'telegram' | 'max' | 'vk' | 'call';
+type PreviewTab = 'web' | 'email' | 'sms' | 'messenger' | 'telegram' | 'max' | 'vk' | 'whatsapp' | 'call';
 
 interface Rendered {
     web_title: string;
@@ -33,6 +34,7 @@ interface Rendered {
     telegram: string;
     max: string;
     vk: string;
+    whatsapp?: string;
     email_preheader: string;
     call_script: string | null;
     sms_segments: number;
@@ -74,7 +76,7 @@ const FIELDS: { key: Field; label: string; rows?: number; hint?: string }[] = [
     { key: 'call_script', label: 'Скрипт звонка (необязательно)', rows: 5 },
 ];
 
-const EXTRA_FIELDS: Field[] = ['email_preheader', 'telegram_text', 'max_text', 'vk_text'];
+const EXTRA_FIELDS: Field[] = ['email_preheader', 'telegram_text', 'max_text', 'vk_text', 'whatsapp_text'];
 const ALL_FIELDS: Field[] = [...FIELDS.map((f) => f.key), ...EXTRA_FIELDS];
 
 const contentOf = (source: Props['template'], defaults: Content, messenger_defaults: Record<string, string>): Content =>
@@ -85,10 +87,11 @@ const contentOf = (source: Props['template'], defaults: Content, messenger_defau
         ]),
     ) as Content;
 
-const MESSENGER_FIELDS: { key: 'telegram_text' | 'max_text' | 'vk_text'; label: string; limitKey: string }[] = [
+const MESSENGER_FIELDS: { key: 'telegram_text' | 'max_text' | 'vk_text' | 'whatsapp_text'; label: string; limitKey: string }[] = [
     { key: 'telegram_text', label: 'Telegram', limitKey: 'telegram' },
     { key: 'max_text', label: 'MAX', limitKey: 'max' },
     { key: 'vk_text', label: 'ВКонтакте', limitKey: 'vk' },
+    { key: 'whatsapp_text', label: 'WhatsApp', limitKey: 'whatsapp' },
 ];
 
 export default function AdminOfferTemplate({
@@ -335,7 +338,7 @@ export default function AdminOfferTemplate({
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            onClick={() => form.setData(key, messenger_defaults[key === 'telegram_text' ? 'telegram' : key === 'max_text' ? 'max' : 'vk'] ?? '')}
+                                            onClick={() => form.setData(key, messenger_defaults[key.replace('_text', '')] ?? '')}
                                         >
                                             Вставить рекомендуемый текст
                                         </Button>
@@ -401,6 +404,7 @@ export default function AdminOfferTemplate({
                                     { key: 'telegram', label: 'Telegram' },
                                     { key: 'max', label: 'MAX' },
                                     { key: 'vk', label: 'ВКонтакте' },
+                                    { key: 'whatsapp', label: 'WhatsApp' },
                                     { key: 'call', label: 'Звонок' },
                                 ]}
                             />
@@ -425,9 +429,9 @@ export default function AdminOfferTemplate({
                                         {rendered.sms_length} знаков · {rendered.sms_segments} SMS{rendered.sms_segments > sms_limit ? ` — больше ${sms_limit}, сократите текст` : ''}
                                     </p>
                                 </div>
-                            ) : ['telegram', 'max', 'vk', 'messenger'].includes(tab) ? (
+                            ) : ['telegram', 'max', 'vk', 'whatsapp', 'messenger'].includes(tab) ? (
                                 <pre className="offers-messenger-bubble">
-                                    {(tab === 'messenger' ? rendered.messenger : tab === 'telegram' ? rendered.telegram : tab === 'max' ? rendered.max : rendered.vk) ||
+                                    {(tab === 'messenger' ? rendered.messenger : tab === 'telegram' ? rendered.telegram : tab === 'max' ? rendered.max : tab === 'whatsapp' ? (rendered.whatsapp ?? rendered.messenger) : rendered.vk) ||
                                         'Текст не задан.'}
                                 </pre>
                             ) : (

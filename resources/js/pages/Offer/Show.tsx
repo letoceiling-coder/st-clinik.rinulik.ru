@@ -121,6 +121,18 @@ export default function OfferShow({
                 <Stat label="Просмотров карточек клиник" value={stats.platform_views} hint="в этом городе" />
             </section>
 
+            <section className="offer-video card stack" aria-labelledby="offer-video-title">
+                <h2 id="offer-video-title" className="offer-section-title">
+                    Как это работает — за минуту
+                </h2>
+                <video className="offer-video__player offer-video__player--wide" controls preload="none" playsInline poster="/media/offer/long-horizontal.jpg">
+                    <source src="/media/offer/long-horizontal.mp4" type="video/mp4" />
+                </video>
+                <video className="offer-video__player offer-video__player--tall" controls preload="none" playsInline poster="/media/offer/long-vertical.jpg">
+                    <source src="/media/offer/long-vertical.mp4" type="video/mp4" />
+                </video>
+            </section>
+
             {offer.html ? <article className="offer-body card" dangerouslySetInnerHTML={{ __html: offer.html }} /> : null}
 
             {extra_html ? (

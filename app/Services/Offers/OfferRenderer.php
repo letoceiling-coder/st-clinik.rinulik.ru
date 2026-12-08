@@ -74,7 +74,7 @@ class OfferRenderer
     /**
      * @param  array<string, string|null>  $content  поля версии шаблона
      * @param  array<string, string>  $links  offer_link, demo_link, unsubscribe_link
-     * @return array{web_title: string, web_html: string, email_subject: string, email_html: string, email_text: string, email_preheader: string, sms: string, messenger: string, telegram: string, max: string, vk: string, call_script: string|null}
+     * @return array{web_title: string, web_html: string, email_subject: string, email_html: string, email_text: string, email_preheader: string, sms: string, messenger: string, telegram: string, max: string, vk: string, whatsapp: string, call_script: string|null}
      */
     public function render(array $content, Clinic $clinic, array $links): array
     {
@@ -114,6 +114,7 @@ class OfferRenderer
             'telegram' => $channelPlain('telegram_text'),
             'max' => $channelPlain('max_text'),
             'vk' => $channelPlain('vk_text'),
+            'whatsapp' => $channelPlain('whatsapp_text'),
             'call_script' => filled($content['call_script'] ?? null) ? $this->toPlain($fill($content['call_script'])) : null,
         ];
     }

@@ -103,6 +103,22 @@ class OfferOutreachStage3Test extends TestCase
         $this->assertStringNotContainsString('Презентация:', $renderedEmpty['telegram']);
     }
 
+    public function test_whatsapp_text_renders_separately_and_falls_back_to_messenger(): void
+    {
+        $offer = $this->draftOffer();
+        $content = $offer->templateVersion->only(OfferTemplateVersion::CONTENT_FIELDS);
+        $content['messenger_text'] = 'Общий текст {offer_link}';
+        $content['whatsapp_text'] = 'Текст для WhatsApp {offer_link}';
+        $links = app(OfferService::class)->links($offer->fresh());
+
+        $rendered = app(OfferRenderer::class)->render($content, $offer->clinic, $links);
+        $this->assertSame('Текст для WhatsApp '.$offer->shortUrl(), $rendered['whatsapp']);
+
+        $content['whatsapp_text'] = null;
+        $fallback = app(OfferRenderer::class)->render($content, $offer->clinic, $links);
+        $this->assertSame('Общий текст '.$offer->shortUrl(), $fallback['whatsapp']);
+    }
+
     public function test_telegram_attaches_document_when_caption_fits(): void
     {
         Storage::fake('public');
