@@ -2,7 +2,6 @@
 
 namespace App\Services\Parser;
 
-use App\Jobs\GenerateClinicPhotosJob;
 use App\Models\Clinic;
 use App\Models\Organization;
 use App\Models\OrganizationContact;
@@ -10,6 +9,7 @@ use App\Models\ParsedOrganization;
 use App\Models\Specialty;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\ClinicPhotos\ClinicPhotoPool;
 use App\Services\ProfileMetrics;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,6 +25,7 @@ class ParsedOrganizationImporter
         private readonly ParserOrganizationMapper $mapper,
         private readonly ProfileMetrics $metrics,
         private readonly ClinicPriceImporter $prices,
+        private readonly ClinicPhotoPool $photoPool,
     ) {}
 
     public function import(ParsedOrganization $parsed, ?User $by = null, bool $withPhotos = true): Clinic
@@ -40,7 +41,6 @@ class ParsedOrganizationImporter
         }
 
         $row = $this->mapper->map($parsed->raw ?? []);
-        $photos = $row['photos'] !== [] ? $row['photos'] : $this->flatPhotos($parsed->raw ?? []);
 
         $clinic = DB::transaction(function () use ($parsed, $row, $by): Clinic {
             $clinicData = $row['clinic'];
@@ -90,9 +90,7 @@ class ParsedOrganizationImporter
         $this->prices->import($clinic, $parsed->raw ?? []);
         $this->metrics->recalcClinic($clinic);
         if ($withPhotos) {
-            foreach (array_keys(config('clinic-photos.styles', [])) as $style) {
-                GenerateClinicPhotosJob::dispatch($clinic->id, $style);
-            }
+            $this->photoPool->assign($clinic);
         }
         Audit::log('parser.imported', $clinic, ['parsed_organization_id' => $parsed->id, 'name' => $parsed->name]);
 
@@ -130,18 +128,4 @@ class ParsedOrganizationImporter
         return $candidate;
     }
 
-    /**
-     * @param  array<string, mixed>  $raw
-     * @return list<array{url: string, kind: string}>
-     */
-    private function flatPhotos(array $raw): array
-    {
-        return collect($raw['photoUrls'] ?? [])
-            ->filter(fn ($url) => is_string($url) && str_starts_with($url, 'https://'))
-            ->reject(fn (string $url) => str_ends_with($url, '/S'))
-            ->values()
-            ->map(fn (string $url, int $i) => ['url' => $url, 'kind' => $i === 0 ? 'exterior' : 'interior'])
-            ->take(10)
-            ->all();
-    }
 }

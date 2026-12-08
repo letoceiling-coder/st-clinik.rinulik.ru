@@ -325,4 +325,19 @@ class ParserOrganizationMapper
 
         return self::CITY_SLUGS[$norm] ?? null;
     }
+
+    /**
+     * @param  array<string, mixed>  $raw
+     * @return list<array{url: string, kind: string}>
+     */
+    public static function flatPhotoUrls(array $raw, int $limit = 20): array
+    {
+        return collect($raw['photoUrls'] ?? [])
+            ->filter(fn ($url) => is_string($url) && str_starts_with($url, 'https://'))
+            ->reject(fn (string $url) => str_ends_with($url, '/S'))
+            ->values()
+            ->map(fn (string $url, int $i) => ['url' => $url, 'kind' => $i === 0 ? 'exterior' : 'interior'])
+            ->take($limit)
+            ->all();
+    }
 }

@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { trackClinicStat } from './analytics';
 import { notify } from './toast';
 import type { CollectionKind, CollectionState, EntityType, SharedProps } from './types';
 
@@ -103,6 +104,9 @@ export function useCollections() {
                 [kind]: { ...s[kind], [type]: exists ? list.filter((i) => i !== id) : [...list, id] },
             };
             save(next);
+            if (!exists && type === 'clinic') {
+                trackClinicStat(id, kind);
+            }
             notify(exists ? `Убрано из раздела «${label}»` : `Добавлено в раздел «${label}»`);
         },
         [user],

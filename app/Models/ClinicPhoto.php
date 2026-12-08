@@ -58,6 +58,20 @@ class ClinicPhoto extends Model
             return;
         }
 
-        Storage::disk($this->storageDisk())->delete($paths);
+        $disk = $this->storageDisk();
+        $toDelete = [];
+        foreach ($paths as $path) {
+            $stillUsed = self::query()
+                ->whereKeyNot($this->id)
+                ->where(fn ($q) => $q->where('path', $path)->orWhere('thumb_path', $path))
+                ->exists();
+            if (! $stillUsed) {
+                $toDelete[] = $path;
+            }
+        }
+
+        if ($toDelete !== []) {
+            Storage::disk($disk)->delete($toDelete);
+        }
     }
 }

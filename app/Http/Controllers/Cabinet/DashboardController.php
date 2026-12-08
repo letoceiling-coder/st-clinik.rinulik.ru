@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\ClinicDocument;
 use App\Models\ClinicPhoto;
 use App\Models\ClinicPromotion;
+use App\Models\ClinicStatEvent;
 use App\Models\Doctor;
 use App\Models\Lead;
 use App\Models\Review;
@@ -91,7 +92,44 @@ class DashboardController extends CabinetController
         $statuses = Lead::where('clinic_id', $branch->id)->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
         $total = max(1, $statuses->sum());
 
+        $todayStart = now()->startOfDay();
+        $weekStart = now()->subDays(6)->startOfDay();
+        $monthStart = now()->subDays(29)->startOfDay();
+        $yearStart = now()->subDays(364)->startOfDay();
+
+        $eventAgg = ClinicStatEvent::query()
+            ->where('clinic_id', $branch->id)
+            ->groupBy('event')
+            ->select('event')
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as today', [$todayStart])
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as week', [$weekStart])
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as month', [$monthStart])
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as year', [$yearStart])
+            ->selectRaw('COUNT(*) as total')
+            ->get()
+            ->keyBy('event');
+
+        $events = collect(ClinicStatEvent::EVENTS)->map(function (string $event) use ($eventAgg) {
+            $row = $eventAgg->get($event);
+
+            return [
+                'key' => $event,
+                'label' => ClinicStatEvent::LABELS[$event],
+                'today' => (int) ($row->today ?? 0),
+                'week' => (int) ($row->week ?? 0),
+                'month' => (int) ($row->month ?? 0),
+                'year' => (int) ($row->year ?? 0),
+                'total' => (int) ($row->total ?? 0),
+            ];
+        })->values();
+
+        $firstEventAt = ClinicStatEvent::query()
+            ->where('clinic_id', $branch->id)
+            ->min('created_at');
+
         return $this->render($request, 'Cabinet/Stats', 'Статистика', [
+            'events' => $events,
+            'events_since' => $firstEventAt ? Carbon::parse($firstEventAt)->format('d.m.Y') : null,
             'series' => $series,
             'statuses' => collect(Lead::STATUSES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'count' => (int) ($statuses[$key] ?? 0)])->values(),
             'conversion' => [

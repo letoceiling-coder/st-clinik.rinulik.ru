@@ -13,14 +13,7 @@ class ClinicPhotoEncoder
      */
     public function encode(string $binary): array
     {
-        if (! function_exists('imagecreatefromstring') || ! function_exists('imagewebp')) {
-            throw new RuntimeException('Расширение GD с поддержкой WebP не установлено.');
-        }
-
-        $image = @imagecreatefromstring($binary);
-        if ($image === false) {
-            throw new RuntimeException('Не удалось прочитать изображение.');
-        }
+        $image = $this->decode($binary);
 
         try {
             $full = $this->resize($image, (int) config('clinic-photos.max_width', 1200));
@@ -33,6 +26,33 @@ class ClinicPhotoEncoder
         }
 
         return ['full' => $fullWebp, 'thumb' => $thumbWebp];
+    }
+
+    public function encodeFull(string $binary, int $maxWidth, int $quality): string
+    {
+        $image = $this->decode($binary);
+
+        try {
+            $full = $this->resize($image, $maxWidth);
+
+            return $this->toWebp($full, $quality);
+        } finally {
+            imagedestroy($image);
+        }
+    }
+
+    private function decode(string $binary): GdImage
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagewebp')) {
+            throw new RuntimeException('Расширение GD с поддержкой WebP не установлено.');
+        }
+
+        $image = @imagecreatefromstring($binary);
+        if ($image === false) {
+            throw new RuntimeException('Не удалось прочитать изображение.');
+        }
+
+        return $image;
     }
 
     /** Возвращает уменьшенную копию; исходник не меняется и не освобождается. */

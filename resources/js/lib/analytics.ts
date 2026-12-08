@@ -79,3 +79,22 @@ export function trackAnalyticsEvent(event: string, meta?: Record<string, unknown
         window.ym(window.ymCounterId, 'reachGoal', event, meta ?? {});
     }
 }
+
+/** События карточки клиники без персональных данных — без проверки cookie consent. */
+export function trackClinicStat(clinicId: number, event: 'phone' | 'favorite' | 'compare'): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    fetch(`/api/v1/clinics/${clinicId}/stat`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        credentials: 'same-origin',
+        keepalive: true,
+        body: JSON.stringify({ event }),
+    }).catch(() => {});
+}

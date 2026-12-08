@@ -12,6 +12,10 @@ class CityController extends Controller
     /** Переключение города: ставит cookie и, на городских страницах, подменяет сегмент города. */
     public function switch(City $city, CatalogRepository $catalog): RedirectResponse
     {
+        if (! City::query()->active()->whereKey($city->id)->exists()) {
+            abort(404);
+        }
+
         $previous = parse_url((string) url()->previous(), PHP_URL_PATH) ?: '/';
         $segments = array_values(array_filter(explode('/', $previous)));
 
@@ -28,6 +32,10 @@ class CityController extends Controller
     /** Подтверждение города при первом визите (без смены URL, если город уже совпадает). */
     public function confirm(City $city): RedirectResponse
     {
+        if (! City::query()->active()->whereKey($city->id)->exists()) {
+            abort(404);
+        }
+
         $previous = parse_url((string) url()->previous(), PHP_URL_PATH) ?: '/';
 
         return $this->redirectWithCityCookies($previous === '' ? '/' : $previous, $city);

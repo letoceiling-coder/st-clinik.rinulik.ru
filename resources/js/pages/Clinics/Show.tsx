@@ -12,7 +12,7 @@ import { ConcernChips } from '@/components/Tiles';
 import YandexMap from '@/components/YandexMap';
 import { AnchorButton, Button } from '@/components/ui/Button';
 import { Alert, Badge, Breadcrumbs, EmptyState, Pagination } from '@/components/ui/Misc';
-import { AnalyticsEvents, trackAnalyticsEvent } from '@/lib/analytics';
+import { AnalyticsEvents, trackAnalyticsEvent, trackClinicStat } from '@/lib/analytics';
 import { useCity } from '@/lib/city';
 import { cx, doctorsWord, phoneHref, plural, priceFrom, reviewsWord } from '@/lib/format';
 import type { ClinicCardData, ClinicDetailData, ClinicPostData, ConcernData, Crumb, Paginated, ReviewData } from '@/lib/types';
@@ -265,7 +265,17 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                         Перезвоните мне
                     </Button>
                     {clinic.phone ? (
-                        <AnchorButton href={phoneHref(clinic.phone)} variant="outline" block icon="phone">
+                        <AnchorButton
+                            href={phoneHref(clinic.phone)}
+                            variant="outline"
+                            block
+                            icon="phone"
+                            onClick={() => {
+                                if (!isPreview) {
+                                    trackClinicStat(clinic.id, 'phone');
+                                }
+                            }}
+                        >
                             {clinic.phone}
                         </AnchorButton>
                     ) : null}
@@ -504,7 +514,15 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                                 {clinic.phone ? (
                                     <li>
                                         <Icon name="phone" size={20} />
-                                        <a href={phoneHref(clinic.phone)} className="link">
+                                        <a
+                                            href={phoneHref(clinic.phone)}
+                                            className="link"
+                                            onClick={() => {
+                                                if (!isPreview) {
+                                                    trackClinicStat(clinic.id, 'phone');
+                                                }
+                                            }}
+                                        >
                                             {clinic.phone}
                                         </a>
                                     </li>
@@ -601,7 +619,12 @@ export default function ClinicShow({ clinic, reviews, review_filters, distributi
                 </div>
                 <div className="sticky-cta__actions">
                     {clinic.phone ? (
-                        <a className="btn btn--outline btn--icon btn--round" href={phoneHref(clinic.phone)} aria-label="Позвонить">
+                        <a
+                            className="btn btn--outline btn--icon btn--round"
+                            href={phoneHref(clinic.phone)}
+                            aria-label="Позвонить"
+                            onClick={() => trackClinicStat(clinic.id, 'phone')}
+                        >
                             <Icon name="phone" size={20} />
                         </a>
                     ) : null}

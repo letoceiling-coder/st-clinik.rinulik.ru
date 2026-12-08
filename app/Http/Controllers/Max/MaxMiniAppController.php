@@ -10,6 +10,7 @@ use App\Http\Resources\ClinicDetailResource;
 use App\Http\Resources\ClinicResource;
 use App\Http\Resources\ReviewResource;
 use App\Models\Appointment;
+use App\Models\ClinicStatEvent;
 use App\Models\HistoryEntry;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Repositories\Contracts\ClinicRepository;
@@ -18,6 +19,7 @@ use App\Services\Audit;
 use App\Services\Auth\MaxWebAppValidator;
 use App\Services\Auth\SocialAuthService;
 use App\Services\Broadcasts\ClinicFollowerService;
+use App\Services\Clinics\ClinicStatRecorder;
 use App\Services\Max\MaxDeepLink;
 use App\Services\Max\MaxUserSync;
 use App\Services\Notifications\NotificationSubscriptionService;
@@ -64,9 +66,13 @@ class MaxMiniAppController extends Controller
         CatalogRepository $catalog,
         SchemaOrg $schema,
         ClinicFollowerService $followers,
+        ClinicStatRecorder $clinicStats,
     ): Response {
         $clinic = $clinics->findPublishedBySlug($slug) ?? abort(404);
         $clinic->increment('views_count');
+        if (! $clinicStats->isBot($request->userAgent())) {
+            $clinicStats->record($clinic->id, ClinicStatEvent::VIEW);
+        }
 
         if ($user = $request->user()) {
             HistoryEntry::create(['user_id' => $user->id, 'type' => 'view', 'entity_type' => 'clinic', 'entity_id' => $clinic->id]);

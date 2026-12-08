@@ -56,10 +56,19 @@ class City extends Model
         return $this->hasMany(Clinic::class);
     }
 
+    /** Активен сам город и (нет региона или регион активен). */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->where(function (Builder $q): void {
+            $q->whereNull('region_id')
+                ->orWhereHas('regionModel', fn (Builder $r) => $r->where('is_active', true));
+        });
+    }
+
     /** Город в публичном списке, когда в нём больше одной опубликованной клиники. */
     public function scopeVisibleInCatalog(Builder $query): Builder
     {
-        return $query->where('is_active', true)->has(
+        return $query->active()->has(
             'clinics',
             '>',
             1,

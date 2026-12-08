@@ -13,14 +13,17 @@ use App\Models\Service;
 use App\Models\Specialty;
 use App\Repositories\Contracts\CatalogRepository;
 use App\Services\Audit;
+use App\Services\CityGeolocationService;
 use App\Services\Seo;
 use App\Support\SpecialtyCover;
 use App\Support\Text;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Inertia\Response;
 
 /**
@@ -41,7 +44,10 @@ class DictionaryController extends AdminController
         return [
             'regions' => [
                 'title' => 'Регионы', 'perm' => 'admin.dictionaries', 'model' => Region::class, 'search' => ['name'],
-                'columns' => ['name', 'slug', 'is_active'], 'order' => ['sort', 'asc'],
+                'columns' => ['name', 'slug', 'is_active', ['name' => 'cities_count', 'label' => 'Городов', 'type' => 'number']],
+                'order' => ['sort', 'asc'],
+                'toggles' => ['is_active'],
+                'present' => fn (Region $r) => ['cities_count' => $r->cities()->count()],
                 'fields' => [
                     ['name' => 'name', 'label' => 'Название', 'type' => 'text', 'required' => true],
                     ['name' => 'slug', 'label' => 'Slug', 'type' => 'text'],
@@ -54,6 +60,7 @@ class DictionaryController extends AdminController
             'cities' => [
                 'title' => 'Города', 'perm' => 'admin.dictionaries', 'model' => City::class, 'search' => ['name', 'region'],
                 'columns' => ['name', 'region_id', 'population', 'is_active'], 'order' => ['sort', 'asc'],
+                'toggles' => ['is_active'],
                 'fields' => [
                     ['name' => 'name', 'label' => 'Название', 'type' => 'text', 'required' => true],
                     ['name' => 'name_in', 'label' => 'Предложный падеж («в Москве»)', 'type' => 'text'],
@@ -84,6 +91,7 @@ class DictionaryController extends AdminController
                     'name', 'short', 'is_active',
                 ],
                 'order' => ['sort', 'asc'],
+                'toggles' => ['is_active'],
                 'present' => fn (Specialty $s) => ['cover_url' => SpecialtyCover::url($s->cover_path)],
                 'files' => [
                     'cover' => ['column' => 'cover_path', 'directory' => 'specialty-covers', 'rules' => 'nullable|image|max:5120'],
@@ -105,6 +113,7 @@ class DictionaryController extends AdminController
             'services' => [
                 'title' => 'Услуги', 'perm' => 'admin.dictionaries', 'model' => Service::class, 'search' => ['name'],
                 'columns' => ['name', 'specialty_id', 'price_hint_from', 'is_popular', 'is_active'], 'order' => ['id', 'desc'],
+                'toggles' => ['is_popular', 'is_active'],
                 'fields' => [
                     ['name' => 'specialty_id', 'label' => 'Направление', 'type' => 'select', 'required' => true, 'options' => $specialtyOptions()],
                     ['name' => 'name', 'label' => 'Название', 'type' => 'text', 'required' => true],
@@ -120,7 +129,13 @@ class DictionaryController extends AdminController
             ],
             'clinic_property_types' => [
                 'title' => 'Свойства клиник', 'perm' => 'admin.dictionaries', 'model' => ClinicPropertyType::class, 'search' => ['name', 'slug', 'group'],
-                'columns' => ['name', 'slug', 'group', 'filter_kind', 'is_active', 'show_in_filter', 'show_in_cabinet'], 'order' => ['sort', 'asc'],
+                'columns' => [
+                    'name', 'slug', 'group', 'filter_kind', 'is_active',
+                    ['name' => 'show_in_filter', 'label' => 'В фильтре', 'type' => 'checkbox'],
+                    ['name' => 'show_in_cabinet', 'label' => 'В ЛК', 'type' => 'checkbox'],
+                ],
+                'order' => ['sort', 'asc'],
+                'toggles' => ['is_active', 'show_in_filter', 'show_in_cabinet'],
                 'fields' => [
                     ['name' => 'name', 'label' => 'Название', 'type' => 'text', 'required' => true],
                     ['name' => 'slug', 'label' => 'Slug (параметр URL)', 'type' => 'text', 'help' => 'Латиницей; если пусто — сформируется из названия.'],
@@ -155,6 +170,7 @@ class DictionaryController extends AdminController
             'concerns' => [
                 'title' => 'Что беспокоит', 'perm' => 'admin.dictionaries', 'model' => Concern::class, 'search' => ['name', 'keywords'],
                 'columns' => ['name', 'specialty_id', 'is_active'], 'order' => ['sort', 'asc'],
+                'toggles' => ['is_active'],
                 'fields' => [
                     ['name' => 'name', 'label' => 'Формулировка', 'type' => 'text', 'required' => true],
                     ['name' => 'slug', 'label' => 'Slug (URL)', 'type' => 'text'],
@@ -253,7 +269,28 @@ class DictionaryController extends AdminController
             'rows' => $rows,
             'tabs' => collect($this->defs())->filter(fn ($d) => $request->user()->hasPermission($d['perm']))->map(fn ($d, $k) => ['key' => $k, 'title' => $d['title']])->values(),
             'filters' => array_filter(['q' => $q]),
+            'toggles' => $def['toggles'] ?? [],
         ]);
+    }
+
+    public function toggle(Request $request, string $resource, int $id): RedirectResponse
+    {
+        $def = $this->def($request, $resource);
+        $toggles = $def['toggles'] ?? [];
+
+        $data = Validator::make($request->all(), [
+            'field' => ['required', 'string', Rule::in($toggles)],
+        ])->validate();
+
+        $field = $data['field'];
+        $model = $def['model']::findOrFail($id);
+        $value = ! (bool) $model->getAttribute($field);
+        $model->forceFill([$field => $value])->save();
+
+        Audit::log("dictionary.$resource.toggled", $model, ['field' => $field, 'value' => $value]);
+        $this->flush();
+
+        return back()->with('success', 'Сохранено.');
     }
 
     public function store(Request $request, string $resource): RedirectResponse
@@ -341,6 +378,7 @@ class DictionaryController extends AdminController
         ClinicPropertyType::flushCache();
         app(CatalogRepository::class)->flush();
         Seo::flush();
+        Cache::forget(CityGeolocationService::COORDS_CACHE_KEY);
     }
 
     /** @param array<string,mixed> $def */

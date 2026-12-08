@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useId, useState, type MouseEvent } from 'react';
+import { trackClinicStat } from '@/lib/analytics';
 import { cx, doctorsWord, phoneHref, plural, priceFrom, reviewsWord } from '@/lib/format';
 import type { ClinicCardData, SharedProps } from '@/lib/types';
 import { CompareButton, FavoriteButton } from './CollectionButtons';
@@ -422,7 +423,12 @@ export default function ClinicCard({
                         ) : null}
                         <CompareButton type="clinic" id={clinic.id} name={clinic.name} compact={isTile} />
                         {clinic.phone ? (
-                            <a className="btn btn--outline btn--icon btn--round" href={phoneHref(clinic.phone)} aria-label={`Позвонить в «${clinic.name}»`}>
+                            <a
+                                className="btn btn--outline btn--icon btn--round"
+                                href={phoneHref(clinic.phone)}
+                                aria-label={`Позвонить в «${clinic.name}»`}
+                                onClick={() => trackClinicStat(clinic.id, 'phone')}
+                            >
                                 <Icon name="phone" size={20} />
                             </a>
                         ) : null}

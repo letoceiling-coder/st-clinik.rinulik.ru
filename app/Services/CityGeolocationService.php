@@ -13,7 +13,7 @@ class CityGeolocationService
 {
     private const IP_CACHE_SECONDS = 86_400;
 
-    private const COORDS_CACHE_KEY = 'city.geo.coords_index';
+    public const COORDS_CACHE_KEY = 'city.geo.coords_index';
 
     private const COORDS_CACHE_SECONDS = 3_600;
 
@@ -73,7 +73,7 @@ class CityGeolocationService
     private function citiesWithCoordinates(): Collection
     {
         return Cache::remember(self::COORDS_CACHE_KEY, self::COORDS_CACHE_SECONDS, fn () => City::query()
-            ->where('is_active', true)
+            ->active()
             ->whereNotNull('lat')
             ->whereNotNull('lng')
             ->get(['id', 'slug', 'name', 'name_in', 'region', 'lat', 'lng']));

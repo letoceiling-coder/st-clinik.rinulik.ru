@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Clinic;
+use App\Models\ClinicStatEvent;
 use App\Models\Doctor;
 use App\Models\UserCollection;
+use App\Services\Clinics\ClinicStatRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -12,7 +14,7 @@ class CollectionController extends Controller
 {
     private const LIMIT_COMPARE = 4;
 
-    public function toggle(Request $request): RedirectResponse
+    public function toggle(Request $request, ClinicStatRecorder $clinicStats): RedirectResponse
     {
         $data = $request->validate([
             'kind' => 'required|in:favorite,compare',
@@ -36,6 +38,10 @@ class CollectionController extends Controller
                 }
             }
             UserCollection::create($key);
+            if ($data['entity_type'] === 'clinic') {
+                $statEvent = $data['kind'] === 'favorite' ? ClinicStatEvent::FAVORITE : ClinicStatEvent::COMPARE;
+                $clinicStats->record((int) $data['entity_id'], $statEvent);
+            }
         }
 
         return back();

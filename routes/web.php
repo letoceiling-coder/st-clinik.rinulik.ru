@@ -288,6 +288,7 @@ Route::middleware(['clinic.owner', 'cabinet.ability'])->prefix('clinic-cabinet')
 
     Route::get('/photos', [Cabinet\MediaController::class, 'photos'])->name('photos');
     Route::post('/photos', [Cabinet\MediaController::class, 'storePhoto'])->name('photos.store');
+    Route::post('/photos/yandex', [Cabinet\MediaController::class, 'addYandexPhoto'])->name('photos.yandex');
     Route::put('/photos/{photo}', [Cabinet\MediaController::class, 'updatePhoto'])->name('photos.update')->whereNumber('photo');
     Route::delete('/photos/{photo}', [Cabinet\MediaController::class, 'destroyPhoto'])->name('photos.destroy')->whereNumber('photo');
 
@@ -402,6 +403,7 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
     Route::get('/dictionaries/{resource}', [Admin\DictionaryController::class, 'index'])->name('dictionaries');
     Route::post('/dictionaries/{resource}', [Admin\DictionaryController::class, 'store'])->name('dictionaries.store');
     Route::put('/dictionaries/{resource}/{id}', [Admin\DictionaryController::class, 'update'])->name('dictionaries.update')->whereNumber('id');
+    Route::patch('/dictionaries/{resource}/{id}/toggle', [Admin\DictionaryController::class, 'toggle'])->name('dictionaries.toggle')->whereNumber('id');
     Route::delete('/dictionaries/{resource}/{id}', [Admin\DictionaryController::class, 'destroy'])->name('dictionaries.destroy')->whereNumber('id');
 
     Route::middleware('perm:admin.roles')->group(function () {

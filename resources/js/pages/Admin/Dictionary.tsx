@@ -14,7 +14,7 @@ interface Col { name: string; label: string; type: string }
 type Draft = { mode: 'create' } | { mode: 'edit'; row: Record<string, unknown> };
 
 export default function Dictionary({
-    resource, title, columns, fields, lookups, rows, tabs, filters,
+    resource, title, columns, fields, lookups, rows, tabs, filters, toggles = [],
 }: {
     resource: string;
     title: string;
@@ -24,6 +24,7 @@ export default function Dictionary({
     rows: Paginated<Record<string, unknown>>;
     tabs: { key: string; title: string }[];
     filters: { q?: string };
+    toggles?: string[];
 }) {
     const [draft, setDraft] = useState<Draft | null>(null);
     const modalOpen = draft !== null;
@@ -51,11 +52,24 @@ export default function Dictionary({
             </FilterBar>
             <div className="dict-table-wrap">
                 <Table headers={[...columns.map((c) => c.label), '']}>
-                    {rows.data.map((row) => (
+                    {rows.data.map((row) => {
+                        const rowName = String(row.name ?? row.title ?? row.id);
+                        return (
                         <tr key={String(row.id)}>
                             {columns.map((c) => (
-                                <td key={c.name} data-label={c.label}>
-                                    {formatCell(row[c.name], c.type, lookups[c.name])}
+                                <td key={c.name} data-label={c.label} className={toggles.includes(c.name) ? 'dict-cell-toggle' : undefined}>
+                                    {toggles.includes(c.name) && typeof row[c.name] === 'boolean' ? (
+                                        <DictSwitch
+                                            resource={resource}
+                                            rowId={Number(row.id)}
+                                            field={c.name}
+                                            checked={row[c.name] as boolean}
+                                            label={c.label}
+                                            rowName={rowName}
+                                        />
+                                    ) : (
+                                        formatCell(row[c.name], c.type, lookups[c.name])
+                                    )}
                                 </td>
                             ))}
                             <td className="actions">
@@ -71,7 +85,8 @@ export default function Dictionary({
                                 </Button>
                             </td>
                         </tr>
-                    ))}
+                        );
+                    })}
                 </Table>
             </div>
             <PagerSafe page={rows} />
@@ -98,6 +113,32 @@ export default function Dictionary({
                 />
             </Modal>
         </div>
+    );
+}
+
+function DictSwitch({
+    resource, rowId, field, checked, label, rowName,
+}: {
+    resource: string;
+    rowId: number;
+    field: string;
+    checked: boolean;
+    label: string;
+    rowName: string;
+}) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={`${label}, ${rowName}`}
+            className={checked ? 'dict-switch dict-switch--on' : 'dict-switch'}
+            onClick={() => router.patch(
+                `/admin/dictionaries/${resource}/${rowId}/toggle`,
+                { field },
+                { preserveScroll: true, preserveState: true },
+            )}
+        />
     );
 }
 

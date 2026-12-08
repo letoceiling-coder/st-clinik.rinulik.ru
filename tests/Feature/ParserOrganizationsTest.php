@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\GenerateClinicPhotosJob;
 use App\Jobs\SyncParserOrganizationsJob;
 use App\Models\City;
 use App\Models\Clinic;
+use App\Models\ClinicPhoto;
 use App\Models\Organization;
 use App\Models\OrganizationContact;
 use App\Models\ParsedOrganization;
@@ -86,7 +86,7 @@ class ParserOrganizationsTest extends TestCase
 
     public function test_import_creates_hidden_draft_without_yandex_rating(): void
     {
-        Queue::fake();
+        $this->seedPhotoDonor();
         $parsed = $this->stored([
             ...$this->parserItem('2001', 'Белый зуб', '+78612000003', rating: 4.9, reviews: 300),
             'photoUrls' => ['https://avatars.mds.yandex.net/get-altay/1/preview/S', 'https://avatars.mds.yandex.net/get-altay/1/photo/XXL'],
@@ -104,8 +104,7 @@ class ParserOrganizationsTest extends TestCase
         $this->assertSame('2001', $clinic->yandex_org_id);
         $this->assertNull($clinic->description);
         $this->assertSame($clinic->id, OrganizationContact::query()->where('parsed_organization_id', $parsed->id)->value('clinic_id'));
-        Queue::assertPushed(GenerateClinicPhotosJob::class, 3);
-        Queue::assertPushed(GenerateClinicPhotosJob::class, fn (GenerateClinicPhotosJob $job) => $job->clinicId === $clinic->id);
+        $this->assertGreaterThan(0, ClinicPhoto::query()->where('clinic_id', $clinic->id)->where('source', 'generated')->count());
 
         $city = City::query()->findOrFail($clinic->city_id);
         $this->get("/{$city->slug}/clinics")->assertDontSee('Белый зуб');
@@ -636,6 +635,35 @@ class ParserOrganizationsTest extends TestCase
         app(ParsedOrganizationStore::class)->upsert([$item]);
 
         return ParsedOrganization::query()->where('external_id', $item['externalId'])->firstOrFail();
+    }
+
+    private function seedPhotoDonor(): Clinic
+    {
+        $cityId = City::query()->where('name', 'Краснодар')->value('id')
+            ?? app(CatalogRepository::class)->defaultCity()->id;
+        $org = Organization::create(['owner_id' => null, 'name' => 'Donor Org']);
+        $donor = Clinic::create([
+            'organization_id' => $org->id,
+            'city_id' => $cityId,
+            'name' => 'Donor Clinic',
+            'slug' => 'donor-clinic-'.uniqid(),
+            'address' => 'ул. Донорская, 1',
+            'status' => 'published',
+        ]);
+        foreach (array_keys(config('clinic-photos.styles', [])) as $style) {
+            ClinicPhoto::query()->create([
+                'clinic_id' => $donor->id,
+                'kind' => 'interior',
+                'path' => "pool/{$donor->id}/{$style}.webp",
+                'thumb_path' => "pool/{$donor->id}/{$style}-thumb.webp",
+                'source' => 'generated',
+                'style' => $style,
+                'status' => 'approved',
+                'sort' => 10,
+            ]);
+        }
+
+        return $donor;
     }
 
     /** @return array<string, mixed> */

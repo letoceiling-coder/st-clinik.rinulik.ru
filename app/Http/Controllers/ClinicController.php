@@ -7,6 +7,7 @@ use App\Http\Resources\ClinicResource;
 use App\Http\Resources\ReviewResource;
 use App\Models\Appointment;
 use App\Models\Clinic;
+use App\Models\ClinicStatEvent;
 use App\Models\HistoryEntry;
 use App\Models\Organization;
 use App\Repositories\Contracts\CatalogRepository;
@@ -14,6 +15,7 @@ use App\Repositories\Contracts\ClinicRepository;
 use App\Repositories\Contracts\ReviewRepository;
 use App\Services\Broadcasts\ClinicFollowerService;
 use App\Services\Clinics\ClinicSeo;
+use App\Services\Clinics\ClinicStatRecorder;
 use App\Services\Clinics\ClinicVisitInfo;
 use App\Services\SchemaOrg;
 use App\Services\Seo;
@@ -31,12 +33,16 @@ class ClinicController extends Controller
         Seo $seo,
         SchemaOrg $schema,
         ClinicFollowerService $followers,
+        ClinicStatRecorder $clinicStats,
     ): Response {
         $clinic = $clinics->findPublishedBySlug($slug);
         if (! $clinic) {
             return $this->staffPreview($request, $slug, $reviews);
         }
         $clinic->increment('views_count');
+        if (! $clinicStats->isBot($request->userAgent())) {
+            $clinicStats->record($clinic->id, ClinicStatEvent::VIEW);
+        }
 
         if ($user = $request->user()) {
             HistoryEntry::create(['user_id' => $user->id, 'type' => 'view', 'entity_type' => 'clinic', 'entity_id' => $clinic->id]);
