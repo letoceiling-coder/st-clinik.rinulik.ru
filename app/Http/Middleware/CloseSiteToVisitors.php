@@ -44,9 +44,41 @@ class CloseSiteToVisitors
         'robots.txt',
     ];
 
+    /**
+     * Путь подключения клиники по КП: предложение, демо, подключение, регистрация клиники, вход через соцсети,
+     * подтверждение почты и кабинет. Доступ в кабинет дальше проверяет его собственный middleware.
+     *
+     * @var list<string>
+     */
+    private const CLINIC_CONNECT = [
+        'o/*',
+        'offer/*',
+        'demo/*',
+        'demo-exit',
+        'register/clinic',
+        'auth/*',
+        'email/*',
+        'account/email/confirm/*',
+        'invite/staff/*',
+        'clinic-cabinet',
+        'clinic-cabinet/*',
+    ];
+
+    /**
+     * Профиль (пароль, почта, соцсети) открыт представителям клиник, остальной личный кабинет пациента — нет.
+     *
+     * @var list<string>
+     */
+    private const CLINIC_ACCOUNT = [
+        'account/profile',
+        'account/password',
+        'account/email',
+        'account/social/*',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('site.closed') || $request->is(...self::ALWAYS_OPEN)) {
+        if (! config('site.closed') || $request->is(...self::ALWAYS_OPEN) || $request->is(...self::CLINIC_CONNECT)) {
             return $next($request);
         }
 
@@ -58,7 +90,12 @@ class CloseSiteToVisitors
                 ->then(fn (Request $request) => $this->isAdmin($request) ? $next($request) : $this->closed($request));
         }
 
-        return $this->isAdmin($request) ? $next($request) : $this->closed($request);
+        return $this->isAdmin($request) || $this->isClinicAccountPage($request) ? $next($request) : $this->closed($request);
+    }
+
+    private function isClinicAccountPage(Request $request): bool
+    {
+        return $request->is(...self::CLINIC_ACCOUNT) && $request->user()?->role === 'clinic_owner';
     }
 
     private function isAdmin(Request $request): bool

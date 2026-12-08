@@ -69,6 +69,30 @@ class SiteClosedTest extends TestCase
         $this->actingAs($other)->get('/')->assertStatus(503);
     }
 
+    public function test_clinic_connect_path_stays_open_for_visitors(): void
+    {
+        $token = str_repeat('a', 43);
+        foreach (['/o/AbCdEf1234', '/o/AbCdEf1234/stop', "/offer/{$token}", "/offer/{$token}/claim", "/demo/{$token}", '/register/clinic', '/auth/max/status/abc', '/clinic-cabinet'] as $url) {
+            $this->assertNotSame(503, $this->get($url)->getStatusCode(), $url);
+        }
+
+        $this->get('/register/clinic')->assertOk();
+    }
+
+    public function test_clinic_owner_gets_profile_but_not_the_rest_of_the_site(): void
+    {
+        $owner = User::factory()->create(['status' => 'active']);
+        $owner->forceFill(['role' => 'clinic_owner'])->save();
+
+        $this->actingAs($owner)->get('/account/profile')->assertOk();
+        $this->actingAs($owner)->get('/account/leads')->assertStatus(503);
+        $this->actingAs($owner)->get('/')->assertStatus(503);
+
+        $patient = User::factory()->create(['status' => 'active']);
+        $patient->forceFill(['role' => 'user'])->save();
+        $this->actingAs($patient)->get('/account/profile')->assertStatus(503);
+    }
+
     public function test_inertia_requests_get_a_full_reload_instead_of_a_modal(): void
     {
         $this->post('/city/moskva', [], ['X-Inertia' => 'true'])
