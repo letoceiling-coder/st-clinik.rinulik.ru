@@ -250,8 +250,8 @@
 }
 .offer-video__player--tall {
     display: none;
+    width: min(100%, calc(80vh * 9 / 16));
     aspect-ratio: 9 / 16;
-    max-height: 80vh;
     margin-inline: auto;
 }
 @media (max-width: 640px) {
