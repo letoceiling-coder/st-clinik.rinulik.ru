@@ -11,6 +11,37 @@ class ParserMessengerClient
 {
     private const TRACK_HOURS = 168;
 
+    /** @var list<string> */
+    public const WEBHOOK_EVENTS = [
+        'message.reply',
+        'message.received',
+        'message.read',
+        'message.edited',
+        'account.status',
+        'vk.message.reply',
+        'vk.message.received',
+        'vk.message.read',
+        'vk.message.edited',
+        'vk.messages.permission',
+        'vk.community.status',
+        'vk.profile.message.reply',
+        'vk.profile.message.received',
+        'vk.profile.message.read',
+        'vk.profile.message.edited',
+        'vk.profile.status',
+        'max.message.reply',
+        'max.message.received',
+        'max.message.read',
+        'max.profile.status',
+        'max.channel.post',
+        'max.message.group',
+        'whatsapp.message.reply',
+        'whatsapp.message.received',
+        'whatsapp.message.delivered',
+        'whatsapp.message.read',
+        'whatsapp.profile.status',
+    ];
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly ?string $apiKey,
@@ -212,6 +243,26 @@ class ParserMessengerClient
     }
 
     /**
+     * @param  list<array{type: string, url: string, fileName: string}>  $media
+     * @return array<string, mixed>
+     */
+    public function sendWhatsapp(string $profileId, string $to, string $text, string $clientRef, array $media = []): array
+    {
+        $this->gate()->assertCanSend('whatsapp', $to, str_starts_with($clientRef, 'test:'));
+        $body = [
+            'to' => $to,
+            'text' => $text,
+            'trackReplies' => true,
+            'clientRef' => $clientRef,
+        ];
+        if ($media !== []) {
+            $body['media'] = $media;
+        }
+
+        return $this->request('POST', "/api/v1/whatsapp/profiles/{$profileId}/messages", $body);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function events(string $feed, ?int $after = null, int $limit = 100, bool $latest = false): array
@@ -220,6 +271,7 @@ class ParserMessengerClient
             'telegram' => '/api/v1/telegram/events',
             'vk' => '/api/v1/vk/profile-events',
             'max' => '/api/v1/max/profile-events',
+            'whatsapp' => '/api/v1/whatsapp/profile-events',
             default => throw new \InvalidArgumentException("Unknown feed: {$feed}"),
         };
         $query = array_filter([

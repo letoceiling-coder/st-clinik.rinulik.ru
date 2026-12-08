@@ -70,6 +70,7 @@ return [
             'telegram' => ['min_interval' => 30, 'daily' => 40],
             'max' => ['min_interval' => 30, 'daily' => 30],
             'vk' => ['min_interval' => 45, 'daily' => 20],
+            'whatsapp' => ['min_interval' => 30, 'daily' => 30],
             'email' => ['min_interval' => 0, 'daily' => 300],
         ],
         'phone_check' => [

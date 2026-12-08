@@ -82,7 +82,7 @@ class MessengerIntegrationController extends AdminController
             return back()->withErrors(['parser' => 'Парсер не настроен.']);
         }
         try {
-            $result = $client->putWebhook(url('/webhooks/parser'), true);
+            $result = $client->putWebhook(url('/webhooks/parser'), true, null, ParserMessengerClient::WEBHOOK_EVENTS);
             $secret = (string) ($result['secret'] ?? ($result['webhook']['secret'] ?? ''));
             if ($secret === '') {
                 throw new RuntimeException('Секрет вебхука не получен от парсера.');

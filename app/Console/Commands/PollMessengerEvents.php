@@ -21,7 +21,7 @@ class PollMessengerEvents extends Command
             return self::SUCCESS;
         }
 
-        foreach (['telegram', 'vk', 'max'] as $feed) {
+        foreach (['telegram', 'vk', 'max', 'whatsapp'] as $feed) {
             try {
                 $this->pollFeed($client, $handler, $feed);
             } catch (Throwable $e) {

@@ -37,9 +37,11 @@ class MessengerEventHandler
 
             if (str_ends_with($type, '.reply') || str_ends_with($type, '.received')) {
                 $this->handleInbound($type, $data);
+            } elseif (str_ends_with($type, '.delivered')) {
+                $this->handleDelivered($data);
             } elseif (str_ends_with($type, '.read')) {
-                $this->handleRead($type, $data);
-            } elseif (in_array($type, ['account.status', 'vk.profile.status', 'max.profile.status'], true)) {
+                $this->handleRead($data);
+            } elseif (in_array($type, ['account.status', 'vk.profile.status', 'max.profile.status', 'whatsapp.profile.status'], true)) {
                 $this->handleAccountStatus($type, $data);
             }
 
@@ -138,26 +140,40 @@ class MessengerEventHandler
     }
 
     /** @param  array<string, mixed>  $data */
-    private function handleRead(string $type, array $data): void
+    private function handleDelivered(array $data): void
     {
-        $sent = (array) ($data['sent'] ?? []);
-        $sentId = (string) ($sent['sentId'] ?? '');
-        $clientRef = (string) ($sent['clientRef'] ?? '');
+        $outbound = $this->resolveOutboundFromStatusEvent($data);
+        if ($outbound === null) {
+            return;
+        }
 
-        $outbound = null;
-        if ($sentId !== '') {
-            $outbound = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->first();
+        $updates = [];
+        if ($outbound->delivered_at === null) {
+            $updates['delivered_at'] = now();
         }
-        if ($outbound === null && $clientRef !== '' && preg_match('/^cr:(\d+)$/', $clientRef, $m)) {
-            $outbound = OutreachMessage::query()
-                ->where('campaign_recipient_id', (int) $m[1])
-                ->where('direction', 'out')
-                ->latest('id')
-                ->first();
+        if ($outbound->status === 'sent') {
+            $updates['status'] = 'delivered';
         }
-        if ($outbound === null && $clientRef !== '' && preg_match('/^test:(\d+)$/', $clientRef, $m)) {
-            $outbound = OutreachMessage::query()->where('id', (int) $m[1])->where('direction', 'out')->where('is_test', true)->first();
+        if ($updates !== []) {
+            $outbound->update($updates);
         }
+
+        if ($outbound->is_test) {
+            return;
+        }
+
+        $recipient = $outbound->campaign_recipient_id !== null
+            ? CampaignRecipient::query()->find($outbound->campaign_recipient_id)
+            : null;
+        if ($recipient !== null) {
+            $recipient->advance('delivered');
+        }
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function handleRead(array $data): void
+    {
+        $outbound = $this->resolveOutboundFromStatusEvent($data);
         if ($outbound === null) {
             return;
         }
@@ -198,6 +214,7 @@ class MessengerEventHandler
             'account.status' => 'telegram',
             'vk.profile.status' => 'vk',
             'max.profile.status' => 'max',
+            'whatsapp.profile.status' => 'whatsapp',
             default => 'messenger',
         };
         $reason = (string) ($data['reason'] ?? $status);
@@ -240,6 +257,14 @@ class MessengerEventHandler
             }
         }
 
+        $messageId = (string) (($data['inReplyTo'] ?? [])['messageId'] ?? '');
+        if ($messageId !== '') {
+            $msg = OutreachMessage::query()->where('sent_id', $messageId)->where('direction', 'out')->where('is_test', true)->first();
+            if ($msg !== null) {
+                return $msg;
+            }
+        }
+
         return null;
     }
 
@@ -258,6 +283,14 @@ class MessengerEventHandler
         $sentId = (string) ($inReplyTo['sentId'] ?? '');
         if ($sentId !== '') {
             $msg = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->first();
+            if ($msg?->campaign_recipient_id !== null) {
+                return CampaignRecipient::query()->find($msg->campaign_recipient_id);
+            }
+        }
+
+        $messageId = (string) ($inReplyTo['messageId'] ?? '');
+        if ($messageId !== '') {
+            $msg = OutreachMessage::query()->where('sent_id', $messageId)->where('direction', 'out')->first();
             if ($msg?->campaign_recipient_id !== null) {
                 return CampaignRecipient::query()->find($msg->campaign_recipient_id);
             }
@@ -289,6 +322,7 @@ class MessengerEventHandler
         return match (true) {
             str_starts_with($type, 'vk.') => 'vk',
             str_starts_with($type, 'max.') => 'max',
+            str_starts_with($type, 'whatsapp.') => 'whatsapp',
             str_contains($type, 'message.') => 'telegram',
             default => null,
         };
@@ -304,6 +338,7 @@ class MessengerEventHandler
             'telegram' => (string) (($data['chat']['id'] ?? $message['chatId'] ?? '')),
             'vk' => (string) ($message['peerId'] ?? ''),
             'max' => (string) ($message['chatId'] ?? $data['chatId'] ?? ''),
+            'whatsapp' => (string) ($message['chatJid'] ?? ''),
             default => '',
         };
     }
@@ -320,8 +355,39 @@ class MessengerEventHandler
                 : (string) ($data['chat']['title'] ?? $message['from']['phone'] ?? $data['chat']['id'] ?? ''),
             'vk' => filled($message['fromId'] ?? null) ? 'vk.com/id'.$message['fromId'] : null,
             'max' => (string) ($message['senderId'] ?? $message['from']['phone'] ?? $message['phone'] ?? ''),
+            'whatsapp' => (string) ($message['fromPhone'] ?? $message['phone'] ?? $message['chatJid'] ?? ''),
             default => null,
         } ?: null;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function resolveOutboundFromStatusEvent(array $data): ?OutreachMessage
+    {
+        $sent = (array) ($data['sent'] ?? []);
+        $sentId = (string) ($sent['sentId'] ?? $data['messageId'] ?? '');
+        $clientRef = (string) ($sent['clientRef'] ?? $data['clientRef'] ?? '');
+
+        if ($sentId !== '') {
+            $outbound = OutreachMessage::query()->where('sent_id', $sentId)->where('direction', 'out')->first();
+            if ($outbound !== null) {
+                return $outbound;
+            }
+        }
+        if ($clientRef !== '' && preg_match('/^cr:(\d+)$/', $clientRef, $m)) {
+            $outbound = OutreachMessage::query()
+                ->where('campaign_recipient_id', (int) $m[1])
+                ->where('direction', 'out')
+                ->latest('id')
+                ->first();
+            if ($outbound !== null) {
+                return $outbound;
+            }
+        }
+        if ($clientRef !== '' && preg_match('/^test:(\d+)$/', $clientRef, $m)) {
+            return OutreachMessage::query()->where('id', (int) $m[1])->where('direction', 'out')->where('is_test', true)->first();
+        }
+
+        return null;
     }
 
     private function notifyManagers(CampaignRecipient $recipient, string $channel, string $text, string $kind = 'ответ'): void

@@ -14,6 +14,7 @@ class OutreachMessage extends Model
         return [
             'payload' => 'array',
             'track_until' => 'datetime',
+            'delivered_at' => 'datetime',
             'read_at' => 'datetime',
             'is_test' => 'boolean',
         ];

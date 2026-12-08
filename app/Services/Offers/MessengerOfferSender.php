@@ -45,7 +45,7 @@ class MessengerOfferSender
             $text = trim($override);
         } else {
             $snapshot = (array) $offer->snapshot;
-            $key = in_array($channel, ['telegram', 'max', 'vk'], true) ? $channel : 'messenger';
+            $key = in_array($channel, ['telegram', 'max', 'vk', 'whatsapp'], true) ? $channel : 'messenger';
             $text = (string) ($snapshot[$key] ?? $snapshot['messenger'] ?? '');
         }
 
@@ -114,6 +114,7 @@ class MessengerOfferSender
                 'telegram' => $this->client->sendTelegram($to, $text, $clientRef, $media),
                 'max' => $this->client->sendMax((string) $meta['profileId'], $to, $text, $clientRef, $media),
                 'vk' => $this->client->sendVkProfile((string) $meta['profileId'], $to, $text, $clientRef, $media),
+                'whatsapp' => $this->client->sendWhatsapp((string) $meta['profileId'], $to, $text, $clientRef, $media),
                 default => throw new RuntimeException('Неизвестный канал.'),
             };
         } catch (ParserMessengerException $e) {
@@ -127,9 +128,12 @@ class MessengerOfferSender
 
         $this->rateGuard->hit('send', $channel);
 
-        $chatId = (string) ($response['chat']['id'] ?? $response['peerId'] ?? $response['chatId'] ?? '');
+        $chatId = (string) ($response['chat']['id'] ?? $response['peerId'] ?? $response['chatId'] ?? $response['jid'] ?? '');
         $messageId = (string) ($response['messageIds'][0] ?? $response['messageId'] ?? '');
         $sentId = (string) ($response['sentId'] ?? '');
+        if ($channel === 'whatsapp' && $sentId === '' && $messageId !== '') {
+            $sentId = $messageId;
+        }
         $trackUntil = isset($response['trackRepliesUntil']) ? now()->parse((string) $response['trackRepliesUntil']) : now()->addHours(168);
 
         $payload = $response;
