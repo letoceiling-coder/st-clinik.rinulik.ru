@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendReplyVideoJob;
 use App\Models\Appointment;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
@@ -20,6 +21,7 @@ use App\Services\Offers\MessengerEventHandler;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OptOutService;
 use App\Services\Offers\OutreachChainRunner;
+use App\Services\Offers\ReplyVideoSender;
 use App\Services\Parser\ParsedOrganizationImporter;
 use App\Support\OutreachStatus;
 use Database\Seeders\FoundationSeeder;
@@ -28,6 +30,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
@@ -80,6 +83,71 @@ class OutreachResponseFlowsTest extends TestCase
         $wa->refresh();
         $this->assertSame('skipped', $wa->status);
         $this->assertStringContainsString('Цепочка остановлена', (string) $wa->error);
+    }
+
+    public function test_reply_schedules_one_video_and_sends_it_with_the_offer_link(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        Queue::fake();
+        ['clinic' => $clinic, 'telegram' => $tg] = $this->chainWithTelegramSent();
+
+        app(MessengerEventHandler::class)->handle($this->parserEvent('tg-video-1', 'message.reply', [
+            'message' => ['id' => 'in-tg-v1', 'text' => 'Расскажите подробнее', 'outgoing' => false],
+            'inReplyTo' => ['clientRef' => 'cr:'.$tg->id],
+        ]));
+
+        Queue::assertPushed(SendReplyVideoJob::class, fn (SendReplyVideoJob $job) => $job->clinicId === $clinic->id
+            && $job->channel === 'telegram'
+            && $job->to === $tg->contact
+            && $job->isTest === false);
+
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['accounts' => [['service' => 'telegram', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/telegram/messages' => Http::response(['sentId' => 'tg-video-out', 'messageIds' => [77], 'chat' => ['id' => '555']]),
+        ]);
+        app(ReplyVideoSender::class)->send($clinic->id, $tg->offer_id, 'telegram', (string) $tg->contact, $tg->id, false);
+
+        $video = OutreachMessage::query()->where('kind', ReplyVideoSender::KIND)->sole();
+        $this->assertSame($clinic->id, $video->clinic_id);
+        $this->assertStringContainsString(Offer::query()->findOrFail($tg->offer_id)->shortUrl(), (string) $video->text);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/v1/telegram/messages')
+            && ($request['media'][0]['type'] ?? null) === 'video'
+            && str_ends_with((string) ($request['media'][0]['url'] ?? ''), '/media/offer/short-vertical.mp4'));
+
+        // Второй ответ ролик уже не повторяет.
+        app(MessengerEventHandler::class)->handle($this->parserEvent('tg-video-2', 'message.reply', [
+            'message' => ['id' => 'in-tg-v2', 'text' => 'Спасибо', 'outgoing' => false],
+            'inReplyTo' => ['clientRef' => 'cr:'.$tg->id],
+        ]));
+        Queue::assertPushed(SendReplyVideoJob::class, 1);
+    }
+
+    public function test_night_reply_waits_for_the_morning_and_stop_cancels_the_video(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        Queue::fake();
+        Http::fake();
+        ['clinic' => $clinic, 'telegram' => $tg] = $this->chainWithTelegramSent();
+
+        Carbon::setTestNow(Carbon::parse('2026-10-26 23:30', 'Europe/Moscow'));
+        app(ReplyVideoSender::class)->send($clinic->id, $tg->offer_id, 'telegram', (string) $tg->contact, $tg->id, false);
+
+        $this->assertFalse(OutreachMessage::query()->where('kind', ReplyVideoSender::KIND)->exists());
+        Queue::assertPushed(SendReplyVideoJob::class, fn (SendReplyVideoJob $job) => $job->clinicId === $clinic->id
+            && $job->delay instanceof \DateTimeInterface
+            && Carbon::instance($job->delay)->setTimezone('Europe/Moscow')->hour === 9);
+
+        Carbon::setTestNow(Carbon::parse('2026-10-27 09:10', 'Europe/Moscow'));
+        app(MessengerEventHandler::class)->handle($this->parserEvent('tg-video-stop', 'message.reply', [
+            'message' => ['id' => 'in-tg-stop', 'text' => 'СТОП', 'outgoing' => false],
+            'inReplyTo' => ['clientRef' => 'cr:'.$tg->id],
+        ]));
+        Queue::assertPushed(SendReplyVideoJob::class, 1);
+
+        // Утренний запуск после отказа ролик не отправляет.
+        app(ReplyVideoSender::class)->send($clinic->id, $tg->offer_id, 'telegram', (string) $tg->contact, $tg->id, false);
+        $this->assertFalse(OutreachMessage::query()->where('kind', ReplyVideoSender::KIND)->exists());
+        Http::assertNothingSent();
     }
 
     public function test_whatsapp_reply_by_message_id_sets_clinic_replied_status(): void

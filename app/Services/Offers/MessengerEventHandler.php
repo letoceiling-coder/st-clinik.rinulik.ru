@@ -4,6 +4,7 @@ namespace App\Services\Offers;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\Clinic;
 use App\Models\OutreachMessage;
 use App\Models\ParserEvent;
 use App\Models\StopListEntry;
@@ -23,6 +24,7 @@ class MessengerEventHandler
     public function __construct(
         private readonly OfferSettings $settings,
         private readonly OptOutService $optOut,
+        private readonly ReplyVideoSender $replyVideo,
     ) {}
 
     public function handle(ParserEvent $event): void
@@ -85,6 +87,11 @@ class MessengerEventHandler
                 'is_test' => true,
             ]);
 
+            $testClinic = $testOutbound->clinic_id !== null ? Clinic::query()->find($testOutbound->clinic_id) : null;
+            if ($testClinic !== null && ! $this->isRefusal($text)) {
+                $this->replyVideo->schedule($testClinic, $testOutbound->offer, $channel, (string) $testOutbound->recipient, null, true);
+            }
+
             return;
         }
 
@@ -125,7 +132,7 @@ class MessengerEventHandler
             return;
         }
 
-        if (preg_match('/^\s*(стоп|stop|отписаться|не пишите|не беспокойте|не интересно)\b/iu', $text) === 1) {
+        if ($this->isRefusal($text)) {
             if ($clinic !== null) {
                 $this->optOut->stop($clinic, 'chat', $offer);
             }
@@ -137,6 +144,17 @@ class MessengerEventHandler
         }
 
         $this->notifyManagers($recipient, $channel, $text, 'ответ');
+
+        if ($clinic !== null) {
+            $this->replyVideo->schedule($clinic, $offer, $channel, (string) $recipient->contact, $recipient->id, false);
+        }
+    }
+
+    private function isRefusal(string $text): bool
+    {
+        return preg_match('/^\s*(стоп|stop|отписаться|не пишите|не беспокойте|не интересно)\b/iu', $text) === 1
+            || preg_match('/^\s*(удалите|удалить|уберите)\b/iu', $text) === 1
+            || preg_match('/удалите\s+(нас|клинику|данные)/iu', $text) === 1;
     }
 
     /** @param  array<string, mixed>  $data */

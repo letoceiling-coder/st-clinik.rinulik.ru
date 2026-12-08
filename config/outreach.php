@@ -9,6 +9,16 @@ return [
         'spacing_max' => 60,
         'priority' => ['telegram', 'whatsapp', 'max', 'vk'],
     ],
+    // Короткий ролик после первого ответа клиники в мессенджере (один раз на клинику).
+    'reply_video' => [
+        'enabled' => (bool) env('OUTREACH_REPLY_VIDEO', true),
+        'path' => '/media/offer/short-vertical.mp4',
+        'from_hour' => 9,
+        'to_hour' => 20,
+        'delay_min' => 20,
+        'delay_max' => 60,
+        'text' => "Спасибо за ответ! Короткое видео: как пациенты записываются в клинику и как приходят заявки.\nПодробнее и подключение: {offer_link}",
+    ],
     'limits' => [
         'telegram' => 4096,
         'telegram_caption' => 1024,
