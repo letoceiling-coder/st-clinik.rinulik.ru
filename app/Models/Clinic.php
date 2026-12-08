@@ -227,6 +227,11 @@ class Clinic extends Model
         return $this->hasMany(CampaignRecipient::class);
     }
 
+    public function outreachGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(OutreachGroup::class, 'clinic_outreach_group');
+    }
+
     public function cardBonuses(): HasMany
     {
         return $this->hasMany(ClinicCardBonus::class);

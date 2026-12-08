@@ -574,6 +574,20 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
     });
 });
 
+Route::middleware(['auth', 'verified', 'perm:offers.manage'])->prefix('crm')->name('crm.')->group(function () {
+    Route::get('/', [Admin\CrmController::class, 'index'])->name('index');
+    Route::post('/check-contacts', [Admin\CrmController::class, 'checkContacts'])->middleware('throttle:10,1')->name('check-contacts');
+    Route::post('/launch', [Admin\CrmController::class, 'launch'])->middleware('throttle:10,1')->name('launch');
+    Route::post('/groups', [Admin\CrmController::class, 'storeGroup'])->middleware('throttle:30,1')->name('groups.store');
+    Route::put('/groups/{group}', [Admin\CrmController::class, 'updateGroup'])->name('groups.update')->whereNumber('group');
+    Route::delete('/groups/{group}', [Admin\CrmController::class, 'destroyGroup'])->name('groups.destroy')->whereNumber('group');
+    Route::post('/groups/{group}/clinics', [Admin\CrmController::class, 'attachGroupClinics'])->middleware('throttle:10,1')->name('groups.clinics.attach')->whereNumber('group');
+    Route::delete('/groups/{group}/clinics', [Admin\CrmController::class, 'detachGroupClinics'])->name('groups.clinics.detach')->whereNumber('group');
+    Route::get('/clinics/{clinic}', [Admin\CrmController::class, 'show'])->name('show')->whereNumber('clinic');
+    Route::post('/clinics/{clinic}/check-contacts', [Admin\CrmController::class, 'checkClinicContacts'])->middleware('throttle:20,1')->name('clinics.check-contacts')->whereNumber('clinic');
+    Route::post('/clinics/{clinic}/stop-chain', [Admin\CrmController::class, 'stopChain'])->middleware('throttle:20,1')->name('clinics.stop-chain')->whereNumber('clinic');
+});
+
 // --- Городские страницы (последними, чтобы не перехватывать служебные URL) ---
 Route::prefix('{city}')->group(function () {
     Route::get('/clinics', [CatalogController::class, 'clinics'])->name('city.clinics');

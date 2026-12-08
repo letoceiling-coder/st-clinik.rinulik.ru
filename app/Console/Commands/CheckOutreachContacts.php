@@ -6,8 +6,7 @@ use App\Models\City;
 use App\Models\Clinic;
 use App\Models\OrganizationContact;
 use App\Models\Region;
-use App\Services\Offers\ContactValidator;
-use App\Services\Offers\PhonePresenceChecker;
+use App\Services\Offers\ClinicContactCheck;
 use Illuminate\Console\Command;
 
 class CheckOutreachContacts extends Command
@@ -24,10 +23,9 @@ class CheckOutreachContacts extends Command
 
     protected $description = 'Проверяет контакты клиник для outreach (без отправки сообщений)';
 
-    public function handle(PhonePresenceChecker $presence, ContactValidator $validator): int
+    public function handle(ClinicContactCheck $checker): int
     {
         $limit = max(1, (int) $this->option('limit'));
-        $channels = $this->parseChannels((string) $this->option('channels'));
         $query = Clinic::query()
             ->published()
             ->whereNull('outreach_opt_out_at')
@@ -41,8 +39,6 @@ class CheckOutreachContacts extends Command
             ->orderBy('id');
 
         $processed = 0;
-        $phonesChecked = 0;
-        $typedChecked = 0;
         $paused = false;
 
         foreach ($query->lazy(25) as $clinic) {
@@ -50,53 +46,27 @@ class CheckOutreachContacts extends Command
                 break;
             }
 
-            if (! $this->clinicHasReachableContacts($clinic)) {
-                continue;
-            }
+            do {
+                $result = $checker->check($clinic);
+                if ($result['paused'] && $result['wait'] <= self::MAX_INLINE_WAIT) {
+                    sleep(max(1, $result['wait']));
+                }
+            } while ($result['paused'] && $result['wait'] <= self::MAX_INLINE_WAIT);
 
-            $phoneResult = $presence->checkClinic($clinic, $channels);
-            while ($phoneResult['pause'] !== null && $phoneResult['wait'] <= self::MAX_INLINE_WAIT) {
-                sleep(max(1, $phoneResult['wait']));
-                $phoneResult = $presence->checkClinic($clinic, $channels);
-            }
-            $phonesChecked += count($phoneResult['rows']);
-            foreach ($phoneResult['rows'] as $row) {
-                $this->line("{$clinic->id}: {$row['phone']} tg=".json_encode($row['telegram']).' wa='.json_encode($row['whatsapp']).' max='.json_encode($row['max']));
-            }
-
-            if ($phoneResult['pause'] !== null) {
-                $this->warn($phoneResult['pause']);
+            if ($result['paused']) {
+                $this->warn("Проверка приостановлена: подождите {$result['wait']} с");
                 $paused = true;
 
                 break;
             }
 
-            $typed = OrganizationContact::query()
-                ->where('clinic_id', $clinic->id)
-                ->where('do_not_contact', false)
-                ->whereIn('type', ['telegram', 'max', 'vk', 'email'])
-                ->orderBy('id')
-                ->get();
-
-            foreach ($typed as $contact) {
-                $validator->check($contact, true);
-                $typedChecked++;
-            }
-
+            $this->line("Клиника {$clinic->id}: контакты проверены");
             $processed++;
         }
 
-        $this->info("Клиник обработано: {$processed}; номеров: {$phonesChecked}; контактов: {$typedChecked}".($paused ? '; остановлено по лимиту' : ''));
+        $this->info("Клиник обработано: {$processed}".($paused ? '; остановлено по лимиту' : ''));
 
         return self::SUCCESS;
-    }
-
-    /** @return list<string> */
-    private function parseChannels(string $raw): array
-    {
-        $parts = array_values(array_filter(array_map('trim', explode(',', $raw))));
-
-        return $parts === [] ? ['telegram', 'whatsapp', 'max'] : $parts;
     }
 
     /** @return list<int> */
@@ -147,13 +117,5 @@ class CheckOutreachContacts extends Command
         }
 
         return City::query()->whereIn('region_id', $regionIds)->pluck('id')->map(fn ($id) => (int) $id)->all();
-    }
-
-    private function clinicHasReachableContacts(Clinic $clinic): bool
-    {
-        return OrganizationContact::query()
-            ->where('clinic_id', $clinic->id)
-            ->where('do_not_contact', false)
-            ->exists();
     }
 }

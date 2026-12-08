@@ -24,6 +24,7 @@ const ALL: (NavItem & { perm: string })[] = [
     { href: '/admin/parser', label: 'Парсер', icon: 'search', group: 'Работа', perm: 'admin.parser' },
     { href: '/admin/offers', label: 'КП и демо', icon: 'send', group: 'Работа', perm: 'offers.manage' },
     { href: '/admin/campaigns', label: 'Кампании КП', icon: 'mail', group: 'Работа', perm: 'offers.manage' },
+    { href: '/crm', label: 'CRM рассылок', icon: 'users', group: 'Работа', perm: 'offers.manage' },
     { href: '/admin/broadcasts', label: 'Рассылки', icon: 'send', group: 'Работа', perm: 'admin.broadcasts' },
     { href: '/admin/assistant', label: 'AI-ассистент', icon: 'send', group: 'Система', perm: 'admin.assistant' },
     { href: '/admin/system', label: 'Состояние системы', icon: 'shield', group: 'Система', perm: 'admin.integrations' },
