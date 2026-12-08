@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-/** Выбор диска для сгенерированных фото клиник (Selectel S3 или локальный public). */
+/** Выбор диска для сгенерированных фото клиник: закрытый бакет Selectel (отдаётся через /media) или локальный public. */
 final class MediaStorage
 {
     public static function clinicPhotosDisk(): string
@@ -20,7 +20,7 @@ final class MediaStorage
         $disk = config('filesystems.disks.media', []);
 
         return filled($disk['bucket'] ?? null)
-            && filled($disk['url'] ?? null)
-            && filled($disk['key'] ?? null);
+            && filled($disk['key'] ?? null)
+            && filled($disk['secret'] ?? null);
     }
 }

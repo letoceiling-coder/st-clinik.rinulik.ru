@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MediaFileController;
 use App\Http\Middleware\CloseSiteToVisitors;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\FinalizeMaxMiniAppResponse;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Sentry\Laravel\Integration;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,6 +26,12 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // Фото из закрытого бакета: без web-группы (сессия, город, закрытие сайта картинкам не нужны).
+            Route::get('/media/{path}', MediaFileController::class)
+                ->where('path', 'clinic-photos/[0-9]+/[A-Za-z0-9._-]+')
+                ->name('media.show');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');

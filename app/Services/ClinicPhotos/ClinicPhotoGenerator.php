@@ -51,7 +51,7 @@ class ClinicPhotoGenerator
 
                 $jpeg = $this->toJpeg($binary);
                 $path = "clinic-photos/{$clinic->id}/ai-{$style}-{$shotKey}-".Str::lower(Str::random(8)).'.jpg';
-                Storage::disk($disk)->put($path, $jpeg, 'public');
+                Storage::disk($disk)->put($path, $jpeg, ['ContentType' => 'image/jpeg']);
                 $createdPaths[] = ['disk' => $disk, 'path' => $path];
 
                 $photo = ClinicPhoto::query()->create([

@@ -182,8 +182,8 @@ class ClinicPhotoGenerationTest extends TestCase
         Storage::fake('media');
         config([
             'filesystems.disks.media.bucket' => 'clinic-photos-bucket',
-            'filesystems.disks.media.url' => 'https://cdn.test/clinic-photos-bucket',
             'filesystems.disks.media.key' => 'media-key',
+            'filesystems.disks.media.secret' => 'media-secret',
             'clinic-photos.disk' => 'media',
         ]);
         $this->assertSame('media', MediaStorage::clinicPhotosDisk());
@@ -197,11 +197,29 @@ class ClinicPhotoGenerationTest extends TestCase
         $this->assertNotNull($photo);
         $this->assertSame('media', $photo->disk);
         Storage::disk('media')->assertExists($photo->path);
-        $this->assertSame(Storage::disk('media')->url($photo->path), $photo->url());
+        $this->assertSame('/media/'.$photo->path, $photo->url());
 
         $clinic->load('photos');
         $payload = (new ClinicResource($clinic))->resolve();
         $this->assertSame($photo->url(), $payload['photos'][0]['url']);
+
+        $response = $this->get($photo->url());
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertStringContainsString('immutable', (string) $response->headers->get('Cache-Control'));
+        $this->assertSame(Storage::disk('media')->get($photo->path), $response->streamedContent());
+    }
+
+    public function test_media_route_rejects_missing_and_foreign_files(): void
+    {
+        Storage::fake('media');
+        Storage::disk('media')->put('clinic-photos/5/secret.txt', 'nope');
+        Storage::disk('media')->put('backups/db.jpg', 'nope');
+
+        $this->get('/media/clinic-photos/5/missing.jpg')->assertNotFound();
+        $this->get('/media/clinic-photos/5/secret.txt')->assertNotFound();
+        $this->get('/media/backups/db.jpg')->assertNotFound();
+        $this->get('/media/clinic-photos/5/..%2F..%2Fbackups%2Fdb.jpg')->assertNotFound();
     }
 
     public function test_generator_falls_back_to_public_when_media_not_configured(): void
@@ -209,7 +227,6 @@ class ClinicPhotoGenerationTest extends TestCase
         Storage::fake('public');
         config([
             'filesystems.disks.media.bucket' => null,
-            'filesystems.disks.media.url' => null,
             'filesystems.disks.media.key' => null,
         ]);
         $this->assertSame('public', MediaStorage::clinicPhotosDisk());

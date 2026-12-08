@@ -484,14 +484,13 @@ MD,
         'media_storage' => [
             'category' => 'infra',
             'title' => 'Хранилище фото (S3, Selectel)',
-            'description' => 'Сгенерированные фото клиник хранятся в публичном бакете и отдаются посетителям по прямой ссылке.',
+            'description' => 'Сгенерированные фото клиник хранятся в закрытом бакете, посетителям их отдаёт сайт по адресу /media/… с долгим кэшем.',
             'docs_url' => 'https://docs.selectel.ru/en/cloud/object-storage/',
             'checkable' => false,
             'fields' => [
                 'endpoint' => ['label' => 'Endpoint', 'type' => 'url', 'secret' => false, 'placeholder' => 'https://s3.ru-1.storage.selcloud.ru'],
                 'region' => ['label' => 'Регион', 'type' => 'text', 'secret' => false, 'placeholder' => 'ru-1'],
                 'bucket' => ['label' => 'Бакет', 'type' => 'text', 'secret' => false],
-                'url' => ['label' => 'Публичный адрес бакета', 'type' => 'url', 'secret' => false, 'help' => 'Например https://<id>.selstorage.ru или https://s3.ru-1.storage.selcloud.ru/<bucket>'],
                 'key' => ['label' => 'Access key ID', 'type' => 'password', 'secret' => true, 'optional' => true],
                 'secret' => ['label' => 'Secret access key', 'type' => 'password', 'secret' => true, 'optional' => true, 'help' => 'Пусто — берутся ключи из «Хранилище S3 для резервных копий»'],
                 'path_style' => ['label' => 'Path-style адреса (для MinIO и части провайдеров)', 'type' => 'checkbox', 'secret' => false],
@@ -500,16 +499,14 @@ MD,
                 'endpoint' => 'filesystems.disks.media.endpoint',
                 'region' => 'filesystems.disks.media.region',
                 'bucket' => 'filesystems.disks.media.bucket',
-                'url' => 'filesystems.disks.media.url',
                 'key' => 'filesystems.disks.media.key',
                 'secret' => 'filesystems.disks.media.secret',
                 'path_style' => 'filesystems.disks.media.use_path_style_endpoint',
             ],
             'instructions' => <<<'MD'
-1. В [Selectel Object Storage](https://my.selectel.ru/) создайте **публичный** бакет для фото клиник (отдельно от приватного бакета резервных копий).
-2. Укажите имя бакета и **публичный URL**, по которому файлы доступны без подписи (виртуальный хостинг или path-style — см. подсказку к полю URL).
-3. Статический ключ доступа можно использовать тот же, что для резервных копий, или отдельный с правом записи только в этот бакет.
-4. После сохранения новые сгенерированные фото будут загружаться в бакет; уже загруженные локальные файлы останутся на сервере до перегенерации.
+1. В [Selectel Object Storage](https://my.selectel.ru/) нужен отдельный бакет для фото клиник (не бакет резервных копий). Публичным его делать не нужно: файлы отдаёт сайт.
+2. Укажите имя бакета. Endpoint, регион и ключи можно оставить пустыми — тогда берутся из «Хранилище S3 для резервных копий».
+3. После сохранения новые сгенерированные фото загружаются в бакет; уже созданные локальные файлы остаются на сервере до перегенерации.
 MD,
         ],
 

@@ -33,6 +33,10 @@ class ClinicPhoto extends Model
             return '/storage/'.$this->path;
         }
 
+        if ($disk === 'media') {
+            return '/media/'.$this->path;
+        }
+
         return Storage::disk($disk)->url($this->path);
     }
 
