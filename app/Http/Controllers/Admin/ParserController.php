@@ -95,6 +95,7 @@ class ParserController extends AdminController
                 'products' => collect($card['products'] ?? [])->take(30)->map(fn ($p) => ['name' => (string) ($p['name'] ?? ''), 'price' => (string) ($p['price'] ?? '')])->values(),
                 'amenities' => array_values(array_slice((array) ($card['amenities'] ?? []), 0, 30)),
                 'photos_count' => count((array) ($card['photos'] ?? $parsed->raw['photoUrls'] ?? [])),
+                'photos' => $this->photoPreviews((array) ($card['photos'] ?? $parsed->raw['photoUrls'] ?? [])),
                 'clinic' => $parsed->clinic ? [
                     ...$parsed->clinic->only(['id', 'name', 'slug', 'status', 'address', 'phone', 'website']),
                     'city' => $parsed->clinic->city?->name,
@@ -455,6 +456,28 @@ class ParserController extends AdminController
         Audit::log('parser.contact_deleted', $contact, ['type' => $contact->type]);
 
         return back()->with('success', 'Контакт удалён.');
+    }
+
+    /**
+     * Превью фото Яндекс Карт для карточки: уменьшенный размер для ленты и исходная ссылка для просмотра.
+     *
+     * @param  array<int, mixed>  $photos
+     * @return list<array{thumb: string, url: string}>
+     */
+    private function photoPreviews(array $photos): array
+    {
+        return collect($photos)
+            ->map(fn ($photo) => is_array($photo) ? ($photo['url'] ?? null) : $photo)
+            ->filter(fn ($url) => is_string($url) && str_starts_with($url, 'https://'))
+            ->reject(fn (string $url) => str_ends_with($url, '/S'))
+            ->unique()
+            ->take(12)
+            ->map(fn (string $url) => [
+                'thumb' => str_contains($url, 'avatars.mds.yandex.net') ? (preg_replace('~/[A-Za-z]+$~', '/L', $url) ?? $url) : $url,
+                'url' => $url,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

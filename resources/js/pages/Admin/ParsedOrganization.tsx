@@ -32,6 +32,7 @@ interface Organization {
     products: { name: string; price: string }[];
     amenities: string[];
     photos_count: number;
+    photos: { thumb: string; url: string }[];
     clinic: {
         id: number;
         name: string;
@@ -452,6 +453,23 @@ export default function ParsedOrganizationPage({ organization: o, contacts, netw
                     </form>
                 </Panel>
             </div>
+
+            {o.photos.length > 0 ? (
+                <Panel title={`Фото из Яндекс Карт · ${o.photos_count}`}>
+                    <p className="text-xs text-muted">
+                        Превью по ссылкам Яндекса. В галерею клиники фото скачиваются при импорте как черновик (до 10 шт.).
+                    </p>
+                    <ul className="parser-photos">
+                        {o.photos.map((p, i) => (
+                            <li key={p.url}>
+                                <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Фото ${i + 1} в полном размере`}>
+                                    <img src={p.thumb} alt={`${o.name}, фото ${i + 1}`} loading="lazy" referrerPolicy="no-referrer" />
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            ) : null}
 
             {o.services.length > 0 || o.amenities.length > 0 ? (
                 <Panel title="Услуги и особенности">
