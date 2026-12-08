@@ -57,6 +57,8 @@ interface Props {
     filter_total: number;
 }
 
+const CHANNEL_SHORT: Record<ChannelKey, string> = { telegram: 'TG', whatsapp: 'WA', max: 'MAX', vk: 'VK', email: 'Почта' };
+
 const CHANNEL_LABELS: Record<ChannelKey, string> = {
     telegram: 'Telegram',
     whatsapp: 'WhatsApp',
@@ -148,10 +150,10 @@ export default function CrmIndex(props: Props) {
                 action={
                     <div className="row row--wrap offers-head-actions">
                         <Badge tone={gateTone(gate.mode)}>Рассылки: {gate.label}</Badge>
-                        <LinkButton href="/admin/campaigns" variant="ghost">
+                        <LinkButton href="/admin/campaigns" variant="outline" size="sm">
                             Кампании
                         </LinkButton>
-                        <Button variant="ghost" onClick={() => setGroupsOpen(true)}>
+                        <Button variant="outline" size="sm" onClick={() => setGroupsOpen(true)}>
                             Группы
                         </Button>
                     </div>
@@ -222,15 +224,20 @@ export default function CrmIndex(props: Props) {
                     <option value="1">Только без владельца</option>
                     <option value="0">Все клиники</option>
                 </SelectField>
-                {(Object.keys(CHANNEL_LABELS) as ChannelKey[]).map((ch) => (
-                    <Check
-                        key={ch}
-                        name="channel[]"
-                        label={CHANNEL_LABELS[ch]}
-                        value={ch}
-                        defaultChecked={(filters.channel ?? []).includes(ch)}
-                    />
-                ))}
+                <fieldset className="crm-channel-filter">
+                    <legend>Есть канал</legend>
+                    <div className="row row--wrap">
+                        {(Object.keys(CHANNEL_LABELS) as ChannelKey[]).map((ch) => (
+                            <Check
+                                key={ch}
+                                name="channel[]"
+                                label={CHANNEL_LABELS[ch]}
+                                value={ch}
+                                defaultChecked={(filters.channel ?? []).includes(ch)}
+                            />
+                        ))}
+                    </div>
+                </fieldset>
             </FilterBar>
 
             {(selected.length > 0 || filter_total > 0) && (
@@ -316,6 +323,7 @@ export default function CrmIndex(props: Props) {
 
                                         return (
                                             <span key={ch} className={m.className} title={`${CHANNEL_LABELS[ch]}: ${m.title}`}>
+                                                <span className="crm-channel__name">{CHANNEL_SHORT[ch]}</span>
                                                 {m.sym}
                                             </span>
                                         );
