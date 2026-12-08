@@ -30,8 +30,10 @@ return [
     'negative' => 'text, letters, logo, watermark, magazine, people, faces, blurry, distorted, clutter, dark, dirty',
     'aspect' => '4:3',
     'resolution' => '1K',
-    'jpeg_quality' => 82,
     'max_width' => 1200,
+    'webp_quality' => 80,
+    'thumb_width' => 640,
+    'thumb_quality' => 76,
     'default_style' => 'light',
 
 ];

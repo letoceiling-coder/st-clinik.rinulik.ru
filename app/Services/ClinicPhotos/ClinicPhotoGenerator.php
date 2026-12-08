@@ -15,6 +15,7 @@ class ClinicPhotoGenerator
 {
     public function __construct(
         private readonly HarnessImageClient $client,
+        private readonly ClinicPhotoEncoder $encoder,
     ) {}
 
     public function generateStyle(Clinic $clinic, string $style): int
@@ -49,15 +50,20 @@ class ClinicPhotoGenerator
                     'seed' => $seed,
                 ]);
 
-                $jpeg = $this->toJpeg($binary);
-                $path = "clinic-photos/{$clinic->id}/ai-{$style}-{$shotKey}-".Str::lower(Str::random(8)).'.jpg';
-                Storage::disk($disk)->put($path, $jpeg, ['ContentType' => 'image/jpeg']);
+                $encoded = $this->encoder->encode($binary);
+                $base = "clinic-photos/{$clinic->id}/ai-{$style}-{$shotKey}-".Str::lower(Str::random(8));
+                $path = $base.'.webp';
+                $thumbPath = $base.'-thumb.webp';
+                Storage::disk($disk)->put($path, $encoded['full'], ['ContentType' => 'image/webp']);
                 $createdPaths[] = ['disk' => $disk, 'path' => $path];
+                Storage::disk($disk)->put($thumbPath, $encoded['thumb'], ['ContentType' => 'image/webp']);
+                $createdPaths[] = ['disk' => $disk, 'path' => $thumbPath];
 
                 $photo = ClinicPhoto::query()->create([
                     'clinic_id' => $clinic->id,
                     'kind' => $shot['kind'],
                     'path' => $path,
+                    'thumb_path' => $thumbPath,
                     'disk' => $persistedDisk,
                     'source' => 'generated',
                     'style' => $style,
@@ -101,46 +107,5 @@ class ClinicPhotoGenerator
         }
 
         return $count;
-    }
-
-    private function toJpeg(string $binary): string
-    {
-        if (! function_exists('imagecreatefromstring')) {
-            throw new RuntimeException('Расширение GD не установлено.');
-        }
-
-        $image = @imagecreatefromstring($binary);
-        if ($image === false) {
-            throw new RuntimeException('Не удалось прочитать сгенерированное изображение.');
-        }
-
-        $width = imagesx($image);
-        $height = imagesy($image);
-        $maxWidth = (int) config('clinic-photos.max_width', 1200);
-        $quality = (int) config('clinic-photos.jpeg_quality', 82);
-
-        if ($width > $maxWidth && $width > 0) {
-            $newWidth = $maxWidth;
-            $newHeight = (int) max(1, round($height * ($maxWidth / $width)));
-            $resized = imagecreatetruecolor($newWidth, $newHeight);
-            if ($resized === false) {
-                imagedestroy($image);
-                throw new RuntimeException('Не удалось изменить размер изображения.');
-            }
-            imagecopyresampled($resized, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-            imagedestroy($image);
-            $image = $resized;
-        }
-
-        ob_start();
-        imagejpeg($image, null, $quality);
-        imagedestroy($image);
-        $jpeg = ob_get_clean();
-
-        if ($jpeg === false || $jpeg === '') {
-            throw new RuntimeException('Не удалось сохранить JPEG.');
-        }
-
-        return $jpeg;
     }
 }

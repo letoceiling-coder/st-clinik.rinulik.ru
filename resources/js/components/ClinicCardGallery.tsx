@@ -25,7 +25,7 @@ function ClinicCardSlide({
         return (
             <div className="clinic-card__photo-wrap">
                 <DemoImg
-                    src={slide.url}
+                    src={slide.thumb_url ?? slide.url}
                     alt={alt}
                     loading={priority || eager ? 'eager' : 'lazy'}
                     className="clinic-card__photo"

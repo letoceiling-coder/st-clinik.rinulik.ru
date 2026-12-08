@@ -112,7 +112,7 @@ class ClinicController extends AdminController
             ->where('clinic_id', $clinic->id)
             ->where('source', 'generated')
             ->orderBy('sort')
-            ->get(['id', 'style', 'kind', 'path', 'disk', 'sort']);
+            ->get(['id', 'style', 'kind', 'path', 'thumb_path', 'disk', 'sort']);
 
         return $this->render('Admin/ClinicShow', $clinic->name, $profile->props($clinic) + [
             'photoIllustrations' => [
@@ -123,7 +123,7 @@ class ClinicController extends AdminController
                     'label' => $meta['label'] ?? $key,
                     'count' => $generated->where('style', $key)->count(),
                     'photos' => $generated->where('style', $key)->take(4)->map(fn (ClinicPhoto $p) => [
-                        'url' => $p->url(),
+                        'url' => $p->thumbUrl(),
                         'kind' => $p->kind,
                     ])->values()->all(),
                 ])->values()->all(),

@@ -103,6 +103,7 @@ export interface PhotoRef {
     caption: string | null;
     art_seed: number;
     url: string | null;
+    thumb_url?: string | null;
     is_illustration?: boolean;
 }
 

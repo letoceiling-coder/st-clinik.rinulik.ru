@@ -30,7 +30,7 @@ final class ClinicPublicPhotos
     }
 
     /**
-     * @return array{kind: string, caption: string|null, art_seed: int, url: string|null, is_illustration: bool}
+     * @return array{kind: string, caption: string|null, art_seed: int, url: string|null, thumb_url: string|null, is_illustration: bool}
      */
     public static function toArray(ClinicPhoto $photo): array
     {
@@ -39,6 +39,7 @@ final class ClinicPublicPhotos
             'caption' => $photo->caption,
             'art_seed' => (int) $photo->art_seed,
             'url' => $photo->url(),
+            'thumb_url' => $photo->thumbUrl(),
             'is_illustration' => $photo->source === 'generated',
         ];
     }

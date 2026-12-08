@@ -76,6 +76,11 @@ class ClinicPhotoGenerationTest extends TestCase
         $this->assertNull(ClinicPhoto::query()->find($oldLight->id));
         $this->assertSame(1, ClinicPhoto::query()->whereKey($upload->id)->count());
         $this->assertSame(1, ClinicPhoto::query()->where('clinic_id', $clinic->id)->where('style', 'warm')->count());
+        $fresh = ClinicPhoto::query()->where('clinic_id', $clinic->id)->where('source', 'generated')->where('style', 'light')->first();
+        $this->assertStringEndsWith('.webp', $fresh->path);
+        $this->assertStringEndsWith('-thumb.webp', $fresh->thumb_path);
+        Storage::disk('public')->assertExists([$fresh->path, $fresh->thumb_path]);
+        $this->assertSame('image/webp', getimagesizefromstring(Storage::disk('public')->get($fresh->path))['mime']);
         $clinic->refresh();
         $this->assertSame('light', $clinic->photo_style);
     }
@@ -202,10 +207,11 @@ class ClinicPhotoGenerationTest extends TestCase
         $clinic->load('photos');
         $payload = (new ClinicResource($clinic))->resolve();
         $this->assertSame($photo->url(), $payload['photos'][0]['url']);
+        $this->assertSame('/media/'.$photo->thumb_path, $payload['photos'][0]['thumb_url']);
 
         $response = $this->get($photo->url());
         $response->assertOk();
-        $response->assertHeader('Content-Type', 'image/jpeg');
+        $response->assertHeader('Content-Type', 'image/webp');
         $this->assertStringContainsString('immutable', (string) $response->headers->get('Cache-Control'));
         $this->assertSame(Storage::disk('media')->get($photo->path), $response->streamedContent());
     }
@@ -257,6 +263,54 @@ class ClinicPhotoGenerationTest extends TestCase
         $this->actingAs($admin)->post(route('admin.clinics.generate-photos', $clinic), ['style' => 'studio'])
             ->assertSessionHas('success');
         Queue::assertPushed(GenerateClinicPhotosJob::class, fn (GenerateClinicPhotosJob $job) => $job->style === 'studio');
+    }
+
+    public function test_convert_command_turns_jpeg_photos_into_webp_with_thumbnails(): void
+    {
+        Storage::fake('public');
+        $clinic = $this->clinic();
+        $jpegPath = "clinic-photos/{$clinic->id}/ai-light-room-old.jpg";
+        Storage::disk('public')->put($jpegPath, $this->tinyJpeg(1600, 1200));
+        $photo = ClinicPhoto::query()->create([
+            'clinic_id' => $clinic->id,
+            'path' => $jpegPath,
+            'source' => 'generated',
+            'style' => 'light',
+            'kind' => 'office',
+            'status' => 'approved',
+        ]);
+        $upload = ClinicPhoto::query()->create([
+            'clinic_id' => $clinic->id,
+            'path' => "clinic-photos/{$clinic->id}/upload.jpg",
+            'source' => 'upload',
+            'kind' => 'exterior',
+            'status' => 'approved',
+        ]);
+
+        $this->artisan('clinics:convert-photos')->assertSuccessful();
+
+        $photo->refresh();
+        $this->assertStringEndsWith('.webp', $photo->path);
+        $this->assertStringEndsWith('-thumb.webp', $photo->thumb_path);
+        Storage::disk('public')->assertMissing($jpegPath);
+        $full = getimagesizefromstring(Storage::disk('public')->get($photo->path));
+        $thumb = getimagesizefromstring(Storage::disk('public')->get($photo->thumb_path));
+        $this->assertSame([1200, 'image/webp'], [$full[0], $full['mime']]);
+        $this->assertSame([640, 'image/webp'], [$thumb[0], $thumb['mime']]);
+        $this->assertSame("clinic-photos/{$clinic->id}/upload.jpg", $upload->fresh()->path);
+        $this->assertSame($upload->url(), $upload->fresh()->thumbUrl());
+
+        $this->artisan('clinics:convert-photos')->expectsOutputToContain('Пережато: 0')->assertSuccessful();
+    }
+
+    private function tinyJpeg(int $width, int $height): string
+    {
+        $img = imagecreatetruecolor($width, $height);
+        ob_start();
+        imagejpeg($img);
+        imagedestroy($img);
+
+        return (string) ob_get_clean();
     }
 
     private function fakeHarnessCompleted(string $png): void
