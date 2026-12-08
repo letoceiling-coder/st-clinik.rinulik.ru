@@ -22,6 +22,7 @@ class CampaignRecipient extends Model
     ];
 
     public const STATUSES = self::FUNNEL + [
+        'waiting' => 'Ждёт своей очереди',
         'failed' => 'Ошибка',
         'skipped' => 'Пропущено',
         'unsubscribed' => 'Отписались',
@@ -54,6 +55,7 @@ class CampaignRecipient extends Model
             'unsubscribed_at' => 'datetime',
             'chat_replied_at' => 'datetime',
             'chat_read_at' => 'datetime',
+            'available_at' => 'datetime',
         ];
     }
 

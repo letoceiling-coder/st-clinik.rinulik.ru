@@ -63,6 +63,7 @@ class CampaignController extends AdminController
             'auto_channels' => Campaign::AUTO_CHANNELS,
             'statuses' => Campaign::STATUSES,
             'has_options' => self::HAS,
+            'strategies' => Campaign::STRATEGIES,
             'drafts' => fn () => $this->drafts(request()),
         ]);
     }
@@ -87,6 +88,7 @@ class CampaignController extends AdminController
             'template_id' => ['required', 'integer', Rule::exists('offer_templates', 'id')->where('is_active', true)],
             'channels' => ['required', 'array', 'min:1'],
             'channels.*' => [Rule::in(array_keys(Campaign::CHANNELS))],
+            'strategy' => ['sometimes', 'string', Rule::in(array_keys(Campaign::STRATEGIES))],
         ]);
         $filters = $this->filters($request);
         if (($filters['ids'] ?? []) === [] && $campaigns->candidates($filters)->count() > 1000) {
@@ -98,6 +100,7 @@ class CampaignController extends AdminController
             'offer_template_id' => $data['template_id'],
             'channels' => array_values(array_unique($data['channels'])),
             'filters' => $filters,
+            'strategy' => $data['strategy'] ?? 'manual',
             'status' => 'draft',
             'created_by' => $request->user()->id,
         ]);
@@ -144,6 +147,7 @@ class CampaignController extends AdminController
                 'channels' => $campaign->channels,
                 'filters' => $this->describeFilters((array) $campaign->filters),
                 'status' => $campaign->status,
+                'strategy' => $campaign->strategy ?? 'manual',
                 'started_at' => $campaign->started_at?->format('d.m.Y H:i'),
                 'completed_at' => $campaign->completed_at?->format('d.m.Y H:i'),
                 'by' => $campaign->creator?->name,
@@ -155,6 +159,7 @@ class CampaignController extends AdminController
             'auto_channels' => Campaign::AUTO_CHANNELS,
             'statuses' => Campaign::STATUSES,
             'recipient_statuses' => CampaignRecipient::STATUSES,
+            'strategies' => Campaign::STRATEGIES,
             'funnel_labels' => CampaignRecipient::FUNNEL,
             'filters' => $request->only(['channel', 'status']),
         ]);

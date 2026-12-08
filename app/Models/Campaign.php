@@ -34,6 +34,11 @@ class Campaign extends Model
 
     public const AUTO_CHANNELS = ['email', 'sms'];
 
+    public const STRATEGIES = [
+        'manual' => 'Ручная',
+        'chain' => 'Цепочка мессенджеров',
+    ];
+
     protected $guarded = ['id'];
 
     protected function casts(): array

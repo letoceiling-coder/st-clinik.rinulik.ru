@@ -8,6 +8,7 @@ use App\Mail\OfferMail;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
+use App\Models\Offer;
 use App\Models\OrganizationContact;
 use App\Models\OutreachSuppression;
 use App\Models\ParsedOrganization;
@@ -79,6 +80,18 @@ class CampaignService
      */
     public function build(Campaign $campaign, ?User $by): array
     {
+        if (($campaign->strategy ?? 'manual') === 'chain') {
+            return $this->buildChain($campaign, $by);
+        }
+
+        return $this->buildManual($campaign, $by);
+    }
+
+    /**
+     * @return array{recipients: int, skipped: int, errors: list<string>}
+     */
+    private function buildManual(Campaign $campaign, ?User $by): array
+    {
         $rules = $this->settings->rules();
         $seen = CampaignRecipient::query()->where('campaign_id', $campaign->id)->whereNotIn('status', ['skipped'])
             ->get(['channel', 'contact'])->mapWithKeys(fn (CampaignRecipient $r) => ["{$r->channel}|{$r->contact}" => true])->all();
@@ -110,14 +123,16 @@ class CampaignService
                             default => null,
                         };
                         $recipient = CampaignRecipient::query()->firstOrNew([
-                            'campaign_id' => $campaign->id, 'clinic_id' => $clinic->id, 'channel' => $channel,
+                            'campaign_id' => $campaign->id,
+                            'clinic_id' => $clinic->id,
+                            'channel' => $channel,
+                            'contact' => $contact ?? '',
                         ]);
                         if ($recipient->exists && $recipient->status !== 'skipped') {
                             continue;
                         }
                         $recipient->fill([
                             'offer_id' => $offer->id,
-                            'contact' => $contact ?? '',
                             'status' => $skip === null ? 'queued' : 'skipped',
                             'error' => $skip,
                         ])->save();
@@ -137,10 +152,133 @@ class CampaignService
         return $result;
     }
 
+    /**
+     * @return array{recipients: int, skipped: int, errors: list<string>}
+     */
+    private function buildChain(Campaign $campaign, ?User $by): array
+    {
+        $rules = $this->settings->rules();
+        $planner = app(OutreachChainPlanner::class);
+        $seen = CampaignRecipient::query()->where('campaign_id', $campaign->id)->whereNotIn('status', ['skipped'])
+            ->get(['channel', 'contact'])->mapWithKeys(fn (CampaignRecipient $r) => ["{$r->channel}|{$r->contact}" => true])->all();
+        $result = ['recipients' => 0, 'skipped' => 0, 'errors' => []];
+
+        $this->candidates((array) $campaign->filters)->with('city:id,name')->orderBy('id')
+            ->chunkById(100, function ($clinics) use ($campaign, $by, $rules, $planner, &$seen, &$result): void {
+                foreach ($clinics as $clinic) {
+                    if ($clinic->outreach_opt_out_at !== null) {
+                        $result['skipped']++;
+
+                        continue;
+                    }
+                    try {
+                        $offer = $this->offers->createFor($clinic, $campaign->template, $by);
+                    } catch (RuntimeException $e) {
+                        $result['errors'][] = $e->getMessage();
+
+                        continue;
+                    }
+
+                    $hadStep = false;
+                    $email = $this->contactFor($clinic, 'email');
+                    if ($email !== null && ! StopListEntry::blocks('email', $email) && ! isset($seen["email|{$email}"])
+                        && ! $this->recentlyContacted('email', $email, $rules['min_days_between'])) {
+                        $this->saveChainRecipient($campaign, $clinic, $offer, 'email', $email, null, 'queued', now(), $seen, $result);
+                        $hadStep = true;
+                    }
+
+                    $messengerSteps = $planner->steps($clinic);
+                    $position = 1;
+                    foreach ($messengerSteps as $step) {
+                        $channel = $step['channel'];
+                        $contact = $step['contact'];
+                        if (isset($seen["{$channel}|{$contact}"])) {
+                            continue;
+                        }
+                        $isFirst = $position === 1;
+                        $this->saveChainRecipient(
+                            $campaign,
+                            $clinic,
+                            $offer,
+                            $channel,
+                            $contact,
+                            $position,
+                            $isFirst ? 'queued' : 'waiting',
+                            $isFirst ? now() : null,
+                            $seen,
+                            $result,
+                        );
+                        $hadStep = true;
+                        $position++;
+                    }
+
+                    if (! $hadStep) {
+                        $recipient = CampaignRecipient::query()->firstOrNew([
+                            'campaign_id' => $campaign->id,
+                            'clinic_id' => $clinic->id,
+                            'channel' => 'telegram',
+                            'contact' => '',
+                        ]);
+                        if ($recipient->exists && $recipient->status !== 'skipped') {
+                            continue;
+                        }
+                        $recipient->fill([
+                            'offer_id' => $offer->id,
+                            'status' => 'skipped',
+                            'error' => 'Нет проверенных контактов',
+                        ])->save();
+                        $result['skipped']++;
+                    }
+                }
+            });
+
+        Audit::log('campaigns.built', $campaign, ['by' => $by?->id] + $result);
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, true>  $seen
+     * @param  array{recipients: int, skipped: int, errors: list<string>}  $result
+     */
+    private function saveChainRecipient(
+        Campaign $campaign,
+        Clinic $clinic,
+        Offer $offer,
+        string $channel,
+        string $contact,
+        ?int $position,
+        string $status,
+        ?Carbon $availableAt,
+        array &$seen,
+        array &$result,
+    ): void {
+        $recipient = CampaignRecipient::query()->firstOrNew([
+            'campaign_id' => $campaign->id,
+            'clinic_id' => $clinic->id,
+            'channel' => $channel,
+            'contact' => $contact,
+        ]);
+        if ($recipient->exists && $recipient->status !== 'skipped') {
+            return;
+        }
+        $recipient->fill([
+            'offer_id' => $offer->id,
+            'status' => $status,
+            'error' => null,
+            'chain_position' => $position,
+            'available_at' => $availableAt,
+        ])->save();
+        $seen["{$channel}|{$contact}"] = true;
+        $result['recipients']++;
+    }
+
     public function start(Campaign $campaign, ?User $by): void
     {
         $campaign->update(['status' => 'running', 'started_at' => $campaign->started_at ?? now()]);
-        SendCampaignBatch::dispatch($campaign->id);
+        if (($campaign->strategy ?? 'manual') !== 'chain') {
+            SendCampaignBatch::dispatch($campaign->id);
+        }
         Audit::log('campaigns.started', $campaign, ['by' => $by?->id]);
     }
 
@@ -157,7 +295,7 @@ class CampaignService
      */
     public function sendBatch(Campaign $campaign, int $size = 25): ?Carbon
     {
-        if ($campaign->status !== 'running') {
+        if ($campaign->status !== 'running' || ($campaign->strategy ?? 'manual') === 'chain') {
             return null;
         }
 
@@ -356,7 +494,7 @@ class CampaignService
         return $kind !== null && OutreachSuppression::blocks($kind, $value);
     }
 
-    private function recentlyContacted(string $channel, string $contact, int $days): bool
+    public function recentlyContacted(string $channel, string $contact, int $days): bool
     {
         if ($days <= 0) {
             return false;

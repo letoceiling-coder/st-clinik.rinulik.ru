@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'chain' => [
+        'from_hour' => 10,
+        'to_hour' => 18,
+        'step_delay_hours' => 72,
+        'spacing_min' => 30,
+        'spacing_max' => 60,
+        'priority' => ['telegram', 'whatsapp', 'max', 'vk'],
+    ],
     'limits' => [
         'telegram' => 4096,
         'telegram_caption' => 1024,

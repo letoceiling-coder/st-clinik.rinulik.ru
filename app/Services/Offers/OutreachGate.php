@@ -74,6 +74,16 @@ class OutreachGate
         return false;
     }
 
+    /** Пропустит ли защита обычную (не тестовую) отправку этому получателю. */
+    public function allows(string $channel, string $recipient): bool
+    {
+        return match ($this->settings->outreachMode()) {
+            'live' => true,
+            'test' => $this->isTestRecipient($channel, $recipient),
+            default => false,
+        };
+    }
+
     public function assertCanSend(string $channel, string $recipient, bool $isTest = false): void
     {
         $mode = $this->settings->outreachMode();

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\HasSearchText;
 use App\Services\SlotAvailabilityService;
+use App\Support\RegionTimezones;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -121,6 +122,14 @@ class Clinic extends Model
     public function isClaimable(): bool
     {
         return $this->isOwnerless() && in_array($this->status, self::CLAIMABLE_STATUSES, true);
+    }
+
+    public function outreachTimezone(): string
+    {
+        $this->loadMissing('city.regionModel');
+        $tz = $this->city?->regionModel?->timezone;
+
+        return filled($tz) ? (string) $tz : RegionTimezones::DEFAULT;
     }
 
     /** Премиум-карточка: включённый бонус с triggers_premium и заполненными текстами в ЛК. */
