@@ -59,6 +59,7 @@ class CrmController extends AdminController
                 'test_recipients_count' => count($settings->testRecipients()),
             ],
             'status_counts' => (clone $countQuery)
+                ->reorder()
                 ->selectRaw('outreach_status, count(*) as aggregate')
                 ->groupBy('outreach_status')
                 ->pluck('aggregate', 'outreach_status')
