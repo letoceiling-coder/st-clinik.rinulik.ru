@@ -76,7 +76,7 @@ class CrmController extends AdminController
             'outreachStatusLabels' => OutreachStatus::labels(),
             'outreachStatusTones' => OutreachStatus::tones(),
             'filters' => $filters,
-            'filter_total' => (clone $countQuery)->count(),
+            'filter_total' => $page->total(),
         ]);
     }
 

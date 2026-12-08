@@ -55,6 +55,21 @@ class CrmTest extends TestCase
                 ->where('clinics.data.0.id', $clinic->id));
     }
 
+    public function test_filter_total_respects_status_filter(): void
+    {
+        $ready = $this->ownerlessClinic();
+        $ready->update(['outreach_status' => 'ready']);
+        $other = $this->ownerlessClinic();
+        $other->update(['outreach_status' => 'unchecked']);
+
+        $this->actingAs($this->manager())
+            ->get('/crm?status[]=ready')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filter_total', 1)
+                ->where('clinics.data.0.id', $ready->id));
+    }
+
     public function test_user_without_permission_gets_403(): void
     {
         $user = User::factory()->create(['role' => 'user', 'status' => 'active']);

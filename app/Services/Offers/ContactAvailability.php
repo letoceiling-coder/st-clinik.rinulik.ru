@@ -44,7 +44,7 @@ class ContactAvailability
 
         $out = [];
         foreach ($clinics as $clinic) {
-            $out[$clinic->id] = $this->aggregate($contacts->get($clinic->id, collect()));
+            $out[$clinic->id] = $this->aggregate($contacts->get($clinic->id, new Collection));
         }
 
         return $out;
