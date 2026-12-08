@@ -42,7 +42,26 @@ class ClinicOutreachStatusTest extends TestCase
     public function test_no_contacts_after_checked_presence_all_false(): void
     {
         $clinic = $this->importedClinic();
-        $this->phoneContact($clinic, '+79001111111', ['telegram' => false, 'whatsapp' => false]);
+        $this->phoneContact($clinic, '+79001111111', ['telegram' => false, 'whatsapp' => false, 'max' => false]);
+        app(ClinicOutreachStatusResolver::class)->refresh($clinic);
+        $this->assertSame(OutreachStatus::NO_CONTACTS, $clinic->fresh()->outreach_status);
+    }
+
+    public function test_partially_checked_phone_stays_unchecked(): void
+    {
+        $clinic = $this->importedClinic();
+        $clinic->forceFill(['phone' => null])->saveQuietly();
+        $this->phoneContact($clinic, '+79001111111', ['telegram' => false]);
+        app(ClinicOutreachStatusResolver::class)->refresh($clinic);
+        $this->assertSame(OutreachStatus::UNCHECKED, $clinic->fresh()->outreach_status);
+    }
+
+    public function test_only_landline_means_no_contacts(): void
+    {
+        $clinic = $this->importedClinic();
+        $clinic->forceFill(['phone' => '+78612000000', 'email' => null])->saveQuietly();
+        OrganizationContact::query()->where('clinic_id', $clinic->id)->delete();
+        OrganizationContact::query()->create(['clinic_id' => $clinic->id, 'type' => 'phone', 'value' => '+78612000000']);
         app(ClinicOutreachStatusResolver::class)->refresh($clinic);
         $this->assertSame(OutreachStatus::NO_CONTACTS, $clinic->fresh()->outreach_status);
     }

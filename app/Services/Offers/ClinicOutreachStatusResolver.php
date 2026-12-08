@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\DeletionRequest;
 use App\Models\OrganizationContact;
 use App\Models\OutreachMessage;
+use App\Rules\RussianPhone;
 use App\Support\OutreachStatus;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -86,7 +87,7 @@ class ClinicOutreachStatusResolver
             return OutreachStatus::READY;
         }
 
-        if ($channels['checked_at'] !== null && ! $hasTrueChannel) {
+        if (! $hasTrueChannel && ! $this->hasUncheckedContacts($clinic)) {
             return OutreachStatus::NO_CONTACTS;
         }
         if (! OrganizationContact::query()->where('clinic_id', $clinic->id)->exists()
@@ -96,6 +97,48 @@ class ClinicOutreachStatusResolver
         }
 
         return OutreachStatus::UNCHECKED;
+    }
+
+    /**
+     * Есть ли контакт, который ещё не проверяли: мобильный номер без проверки в каком-то
+     * мессенджере или ссылка (Telegram, MAX, ВКонтакте, почта) без результата проверки.
+     */
+    private function hasUncheckedContacts(Clinic $clinic): bool
+    {
+        $contacts = OrganizationContact::query()
+            ->where('clinic_id', $clinic->id)
+            ->where('do_not_contact', false)
+            ->get(['type', 'value', 'presence', 'check_status']);
+
+        // Мобильный из карточки, которого ещё нет среди контактов, — тоже не проверен.
+        $cardPhone = RussianPhone::normalize((string) $clinic->phone);
+        if (preg_match('/^\+79\d{9}$/', $cardPhone) === 1
+            && ! $contacts->contains(fn (OrganizationContact $c) => $c->type === 'phone' && RussianPhone::normalize((string) $c->value) === $cardPhone)) {
+            return true;
+        }
+
+        foreach ($contacts as $contact) {
+            if ($contact->type === 'phone') {
+                $phone = RussianPhone::normalize((string) $contact->value);
+                if (preg_match('/^\+79\d{9}$/', $phone) !== 1) {
+                    continue;
+                }
+                $presence = (array) ($contact->presence ?? []);
+                foreach (['telegram', 'whatsapp', 'max'] as $channel) {
+                    if (! is_array($presence[$channel] ?? null) || empty($presence[$channel]['checked_at'])) {
+                        return true;
+                    }
+                }
+
+                continue;
+            }
+            if (in_array($contact->type, ['telegram', 'max', 'vk', 'email'], true)
+                && ! in_array((string) $contact->check_status, ['ok', 'invalid', 'not_found'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function refresh(Clinic $clinic): string
