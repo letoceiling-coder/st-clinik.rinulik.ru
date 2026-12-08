@@ -1892,11 +1892,20 @@ a.page-btn:hover {
         overflow-wrap: anywhere;
     }
 }
-.ad-slot__media img {
+.ad-slot__media img,
+.ad-slot__video {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+@media (max-width: 374px) {
+    .ad-slot--home .ad-slot__banner--house .ad-slot__media {
+        aspect-ratio: 21 / 9;
+    }
+    .ad-slot--catalog .ad-slot__banner--house .ad-slot__media {
+        aspect-ratio: 5 / 2;
+    }
 }
 .ad-slot__placeholder {
     display: grid;

@@ -164,13 +164,11 @@ export default function Home({
                 </section>
             ) : null}
 
-            {banner_home.length > 0 ? (
-                <section className="section section--tight">
-                    <div className="container">
-                        <AdSlot banners={banner_home} slot="home" />
-                    </div>
-                </section>
-            ) : null}
+            <section className="section section--tight">
+                <div className="container">
+                    <AdSlot banners={banner_home} slot="home" />
+                </div>
+            </section>
 
             {concerns.length > 0 ? (
                 <section className="section section--tight" aria-labelledby="concerns-h">
