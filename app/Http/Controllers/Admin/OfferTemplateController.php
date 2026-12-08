@@ -13,6 +13,7 @@ use App\Services\Offers\OfferContentLimits;
 use App\Services\Offers\OfferRenderer;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OfferTemplateDefaults;
+use App\Services\Offers\OutreachGate;
 use App\Services\Offers\SmsSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -126,7 +127,7 @@ class OfferTemplateController extends AdminController
     }
 
     /** Тестовая отправка себе: email на адрес администратора, SMS — на указанный номер. */
-    public function test(Request $request, OfferRenderer $renderer, SmsSender $sms, OfferService $offers): RedirectResponse
+    public function test(Request $request, OfferRenderer $renderer, SmsSender $sms, OfferService $offers, OutreachGate $gate): RedirectResponse
     {
         $data = $request->validate([
             'clinic_id' => ['required', 'integer', 'exists:clinics,id'],
@@ -145,6 +146,7 @@ class OfferTemplateController extends AdminController
 
         try {
             if ($data['channel'] === 'email') {
+                $gate->assertCanSend('email', (string) $request->user()->email, true);
                 $sample = url('/unsubscribe/test');
                 Mail::mailer('offers')->to($request->user()->email)->send(new OfferMail(
                     subjectLine: '[Тест] '.$rendered['email_subject'],

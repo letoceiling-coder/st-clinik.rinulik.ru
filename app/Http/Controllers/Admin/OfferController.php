@@ -27,6 +27,7 @@ use App\Services\Offers\OfferDispatchService;
 use App\Services\Offers\OfferRenderer;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OfferSettings;
+use App\Services\Offers\OutreachGate;
 use App\Services\Offers\PhonePresenceChecker;
 use App\Services\Parser\ParsedOrganizationImporter;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,11 +44,12 @@ class OfferController extends AdminController
 {
     private const TABS = ['offers', 'applications', 'templates', 'stop-list', 'settings'];
 
-    public function index(Request $request, OfferSettings $settings): Response
+    public function index(Request $request, OfferSettings $settings, OutreachGate $gate): Response
     {
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'offers';
 
         return $this->render('Admin/Offers', 'КП и демо-кабинеты', [
+            'outreach_gate' => fn () => $this->outreachGateBadge($settings, $gate),
             'tab' => $tab,
             'counts' => fn () => [
                 'offers' => Offer::query()->whereNull('revoked_at')->count(),
@@ -371,7 +373,7 @@ class OfferController extends AdminController
         return back()->with('success', 'Заявка обновлена.');
     }
 
-    public function updateSettings(Request $request, OfferSettings $settings): RedirectResponse
+    public function updateSettings(Request $request, OfferSettings $settings, OutreachGate $gate): RedirectResponse
     {
         $data = $request->validate([
             'offer_expires_days' => ['required', 'integer', 'min:1', 'max:365'],
@@ -392,12 +394,22 @@ class OfferController extends AdminController
             'manager.phone' => ['nullable', 'string', 'max:32', new RussianPhone],
             'manager.email' => ['nullable', 'email', 'max:190'],
             'ai.model' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9._\-]+\/[a-z0-9._:\-]+$/i'],
+            'gate.mode' => ['required', Rule::in(['off', 'test', 'live'])],
+            'gate.test_recipients' => ['nullable', 'string', 'max:20000'],
         ], [
             'rules.send_to_hour.gt' => 'Окончание рабочего окна должно быть позже начала.',
             'ai.model.regex' => 'Модель указывается в формате OpenRouter: provider/model, например deepseek/deepseek-chat.',
         ]);
 
+        if ($data['gate']['mode'] === 'live' && ! $request->user()->isSuperadmin()) {
+            abort(403, 'Включать боевой режим рассылок может только суперадмин.');
+        }
+
+        $testLines = preg_split('/\r\n|\r|\n/', (string) ($data['gate']['test_recipients'] ?? '')) ?: [];
+        $testRecipients = array_values(array_unique(array_filter(array_map('trim', $testLines), fn (string $v) => $v !== '')));
+
         $current = $settings->all();
+        $previousMode = $settings->outreachMode();
         $settings->save([
             'offer_expires_days' => (int) $data['offer_expires_days'],
             'demo' => [
@@ -412,10 +424,30 @@ class OfferController extends AdminController
             'rules' => array_map('intval', $data['rules']) + $current['rules'],
             'manager' => array_map(fn ($v) => (string) ($v ?? ''), ($data['manager'] ?? []) + $current['manager']),
             'ai' => ['model' => (string) ($data['ai']['model'] ?? '') ?: 'deepseek/deepseek-chat'],
+            'gate' => ['mode' => $data['gate']['mode'], 'test_recipients' => $testRecipients],
         ]);
         Audit::log('offers.settings_updated', null, ['by' => $request->user()->id]);
+        if ($previousMode !== $data['gate']['mode']) {
+            Audit::log('offers.gate_mode_changed', null, ['from' => $previousMode, 'to' => $data['gate']['mode'], 'by' => $request->user()->id]);
+        }
 
         return back()->with('success', 'Настройки КП сохранены.');
+    }
+
+    /** @return array{mode: string, label: string, tone: string} */
+    private function outreachGateBadge(OfferSettings $settings, OutreachGate $gate): array
+    {
+        $mode = $settings->outreachMode();
+
+        return [
+            'mode' => $mode,
+            'label' => $gate->outreachModeLabel($mode),
+            'tone' => match ($mode) {
+                'live' => 'danger',
+                'test' => 'warning',
+                default => 'dark',
+            },
+        ];
     }
 
     public function storeStop(Request $request): RedirectResponse

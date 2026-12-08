@@ -23,11 +23,13 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 class OfferOutreachStage1Test extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
@@ -143,6 +145,7 @@ class OfferOutreachStage1Test extends TestCase
         ]);
         $offer = $this->offerWithContacts([], ['telegram' => '@clinic']);
         $admin = $this->admin();
+        $this->allowOutreachTestRecipients('@clinic');
 
         $this->actingAs($admin)->post('/admin/offers/test-send', [
             'offer_id' => $offer->id,

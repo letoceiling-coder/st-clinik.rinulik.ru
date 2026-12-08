@@ -2,6 +2,7 @@
 
 namespace App\Services\Offers;
 
+use App\Exceptions\OutreachBlockedException;
 use App\Jobs\SendCampaignBatch;
 use App\Mail\OfferMail;
 use App\Models\Campaign;
@@ -217,6 +218,8 @@ class CampaignService
             if ($offer->status === 'ready') {
                 $offer->update(['status' => 'sent']);
             }
+        } catch (OutreachBlockedException $e) {
+            $recipient->update(['status' => 'skipped', 'error' => mb_substr($e->getMessage(), 0, 250)]);
         } catch (\Throwable $e) {
             $attempts = $recipient->attempts + 1;
             $recipient->update([
@@ -287,6 +290,7 @@ class CampaignService
 
     private function sendEmail(CampaignRecipient $recipient): string
     {
+        app(OutreachGate::class)->assertCanSend('email', $recipient->contact);
         $sent = Mail::mailer('offers')->to($recipient->contact)->send($this->emailFor($recipient));
 
         return (string) $sent?->getMessageId();

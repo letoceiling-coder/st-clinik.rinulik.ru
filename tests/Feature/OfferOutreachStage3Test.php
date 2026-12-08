@@ -24,16 +24,19 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 class OfferOutreachStage3Test extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(FoundationSeeder::class);
+        $this->setOutreachGateLive();
     }
 
     public function test_admin_uploads_and_replaces_presentation_pdf(): void

@@ -21,16 +21,20 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 class MessengerOfferSenderTest extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(FoundationSeeder::class);
+        $this->setOutreachGateLive();
+        $this->allowOutreachTestRecipients('@nick', '+79001112233', '+79002223344');
     }
 
     public function test_telegram_send_posts_to_parser_and_stores_outbound(): void

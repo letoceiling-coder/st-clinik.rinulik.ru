@@ -95,6 +95,7 @@ final class AuditActions
         'offers.demo_reissued' => 'Демо-доступ выдан повторно',
         'offers.demo_revoked' => 'Демо-доступ отозван',
         'offers.settings_updated' => 'Изменены настройки КП',
+        'offers.gate_mode_changed' => 'Изменён режим рассылок КП',
         'offers.template_created' => 'Создан шаблон КП',
         'offers.template_updated' => 'Изменён шаблон КП',
         'offers.template_test' => 'Тестовая отправка шаблона КП',

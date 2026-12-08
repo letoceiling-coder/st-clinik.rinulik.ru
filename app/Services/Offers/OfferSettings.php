@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Cache;
  *     offer_expires_days: int,
  *     demo: array{expires_days: int, max_opens: int|null, max_devices: int|null, sections: list<string>, show_tariffs: bool, notify_manager: bool, revoke_on_connect: bool},
  *     rules: array{min_days_between: int, daily_email: int, daily_sms: int, send_from_hour: int, send_to_hour: int},
- *     manager: array{name: string, phone: string, email: string}
+ *     manager: array{name: string, phone: string, email: string},
+ *     gate: array{mode: string, test_recipients: list<string>}
  * }
  */
 class OfferSettings
@@ -45,6 +46,7 @@ class OfferSettings
             ],
             'manager' => ['name' => '', 'phone' => '', 'email' => ''],
             'ai' => ['model' => 'deepseek/deepseek-chat'],
+            'gate' => ['mode' => 'test', 'test_recipients' => []],
         ];
     }
 
@@ -93,5 +95,20 @@ class OfferSettings
     public function manager(): array
     {
         return $this->all()['manager'];
+    }
+
+    public function outreachMode(): string
+    {
+        $mode = (string) ($this->all()['gate']['mode'] ?? 'test');
+
+        return in_array($mode, ['off', 'test', 'live'], true) ? $mode : 'test';
+    }
+
+    /** @return list<string> */
+    public function testRecipients(): array
+    {
+        $list = $this->all()['gate']['test_recipients'] ?? [];
+
+        return is_array($list) ? array_values(array_filter(array_map('strval', $list), fn (string $v) => $v !== '')) : [];
     }
 }

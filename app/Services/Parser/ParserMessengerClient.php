@@ -2,6 +2,7 @@
 
 namespace App\Services\Parser;
 
+use App\Services\Offers\OutreachGate;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -136,6 +137,7 @@ class ParserMessengerClient
      */
     public function sendTelegram(string $to, string $text, string $clientRef, array $media = []): array
     {
+        $this->gate()->assertCanSend('telegram', $to, str_starts_with($clientRef, 'test:'));
         $body = [
             'to' => $to,
             'text' => $text,
@@ -156,6 +158,7 @@ class ParserMessengerClient
      */
     public function sendMax(string $profileId, string $to, string $text, string $clientRef, array $media = []): array
     {
+        $this->gate()->assertCanSend('max', $to, str_starts_with($clientRef, 'test:'));
         $body = [
             'to' => $to,
             'text' => $text,
@@ -176,6 +179,7 @@ class ParserMessengerClient
      */
     public function sendVkProfile(string $profileId, string $to, string $text, string $clientRef, array $media = []): array
     {
+        $this->gate()->assertCanSend('vk', $to, str_starts_with($clientRef, 'test:'));
         $body = [
             'to' => $to,
             'text' => $text,
@@ -257,5 +261,10 @@ class ParserMessengerClient
             ->withToken((string) $this->apiKey)
             ->connectTimeout(10)
             ->timeout($timeout);
+    }
+
+    private function gate(): OutreachGate
+    {
+        return app(OutreachGate::class);
     }
 }

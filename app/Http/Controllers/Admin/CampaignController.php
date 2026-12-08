@@ -11,6 +11,8 @@ use App\Models\OrganizationContact;
 use App\Models\ParsedOrganization;
 use App\Services\Audit;
 use App\Services\Offers\CampaignService;
+use App\Services\Offers\OfferSettings;
+use App\Services\Offers\OutreachGate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,11 +30,21 @@ class CampaignController extends AdminController
 {
     private const HAS = ['phone' => 'Телефон', 'email' => 'Email', 'vk' => 'VK', 'telegram' => 'Telegram', 'max' => 'MAX', 'whatsapp' => 'WhatsApp'];
 
-    public function index(): Response
+    public function index(OfferSettings $settings, OutreachGate $gate): Response
     {
         $funnel = $this->funnelQuery()->get()->keyBy('campaign_id');
+        $mode = $settings->outreachMode();
 
         return $this->render('Admin/Campaigns', 'Кампании КП', [
+            'outreach_gate' => [
+                'mode' => $mode,
+                'label' => $gate->outreachModeLabel($mode),
+                'tone' => match ($mode) {
+                    'live' => 'danger',
+                    'test' => 'warning',
+                    default => 'dark',
+                },
+            ],
             'campaigns' => Campaign::query()->with(['template:id,name', 'creator:id,name'])->withCount('recipients')->latest('id')->paginate(30)
                 ->through(fn (Campaign $c) => [
                     'id' => $c->id,

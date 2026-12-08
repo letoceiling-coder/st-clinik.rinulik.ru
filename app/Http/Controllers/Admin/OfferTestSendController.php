@@ -10,6 +10,7 @@ use App\Rules\RussianPhone;
 use App\Services\Offers\ContactValidator;
 use App\Services\Offers\MessengerOfferSender;
 use App\Services\Offers\OfferDispatchService;
+use App\Services\Offers\OutreachGate;
 use App\Services\Offers\OutreachRateGuard;
 use App\Services\Offers\PhonePresenceChecker;
 use Illuminate\Http\JsonResponse;
@@ -92,6 +93,7 @@ class OfferTestSendController extends AdminController
         MessengerOfferSender $messenger,
         OfferDispatchService $dispatch,
         OutreachRateGuard $guard,
+        OutreachGate $gate,
     ): RedirectResponse {
         $data = $request->validate([
             'offer_id' => ['required', 'integer', 'exists:offers,id'],
@@ -146,6 +148,7 @@ class OfferTestSendController extends AdminController
                 return back()->with('error', "Лимит email: следующая отправка через {$wait} с");
             }
             try {
+                $gate->assertCanSend('email', $recipient, true);
                 Mail::mailer('offers')->to($recipient)->send($mail);
                 $guard->hit('send', 'email');
                 $message->update(['status' => 'sent']);

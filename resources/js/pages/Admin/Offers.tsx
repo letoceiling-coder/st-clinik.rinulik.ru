@@ -1,4 +1,5 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import type { SharedProps } from '@/lib/types';
 import { useState, type FormEvent } from 'react';
 import { FilterBar, PageHead, PagerSafe, Panel, Table } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
@@ -62,6 +63,13 @@ export interface Settings {
     rules: { min_days_between: number; daily_email: number; daily_sms: number; send_from_hour: number; send_to_hour: number };
     manager: { name: string; phone: string; email: string };
     ai: { model: string };
+    gate: { mode: 'off' | 'test' | 'live'; test_recipients: string[] };
+}
+
+export interface OutreachGateBadge {
+    mode: string;
+    label: string;
+    tone: string;
 }
 
 interface Props {
@@ -79,7 +87,10 @@ interface Props {
     sections: Record<string, string>;
     channels: Record<string, string>;
     filters: { q?: string; status?: string; city?: string };
+    outreach_gate: OutreachGateBadge | null;
 }
+
+type SettingsForm = Omit<Settings, 'gate'> & { gate: { mode: Settings['gate']['mode']; test_recipients: string } };
 
 export const OFFER_TONE: Record<string, Tone> = { ready: 'info', sent: 'primary', viewed: 'primary', applied: 'warning', connected: 'success', revoked: undefined };
 export const APPLICATION_TONE: Record<string, Tone> = { new: 'warning', in_progress: 'info', connected: 'success', rejected: undefined };
@@ -87,7 +98,7 @@ export const APPLICATION_TONE: Record<string, Tone> = { new: 'warning', in_progr
 const go = (tab: Tab) => router.get('/admin/offers', { tab }, { preserveState: false });
 
 export default function AdminOffers(props: Props) {
-    const { tab, counts } = props;
+    const { tab, counts, outreach_gate } = props;
 
     return (
         <div className="stack-lg">
@@ -96,6 +107,11 @@ export default function AdminOffers(props: Props) {
                 text="Персональные предложения для черновиков клиник: страница КП, демо-кабинет только для просмотра, заявки на подключение."
                 action={
                     <div className="row row--wrap offers-head-actions">
+                        {outreach_gate ? (
+                            <Badge tone={outreach_gate.tone as Tone}>
+                                Рассылки: {outreach_gate.label}
+                            </Badge>
+                        ) : null}
                         <LinkButton href="/admin/campaigns" variant="outline" icon="mail">
                             Кампании
                         </LinkButton>
@@ -397,7 +413,14 @@ function StopListTab({ stopList, channels, stop_reasons, filters }: Props & { st
 }
 
 function SettingsTab({ settings, sections }: { settings: Settings; sections: Record<string, string> }) {
-    const form = useForm<Settings>(settings);
+    const isSuperadmin = usePage<SharedProps>().props.auth?.user?.role === 'superadmin';
+    const form = useForm<SettingsForm>({
+        ...settings,
+        gate: {
+            mode: settings.gate?.mode ?? 'test',
+            test_recipients: (settings.gate?.test_recipients ?? []).join('\n'),
+        },
+    });
     const [saved, setSaved] = useState(false);
     const err = form.errors as Record<string, string | undefined>;
     const demo = form.data.demo;
@@ -405,13 +428,76 @@ function SettingsTab({ settings, sections }: { settings: Settings; sections: Rec
     const setDemo = <K extends keyof Settings['demo']>(key: K, value: Settings['demo'][K]) => form.setData('demo', { ...demo, [key]: value });
     const setRule = (key: keyof Settings['rules'], value: string) => form.setData('rules', { ...rules, [key]: Number(value) });
     const num = (v: string) => (v === '' ? null : Number(v));
+    const setGateMode = async (mode: Settings['gate']['mode']) => {
+        if (mode === 'live') {
+            if (!isSuperadmin) {
+                return;
+            }
+            if (
+                !(await confirmDialog({
+                    title: 'Боевой режим рассылок',
+                    message: 'Сообщения начнут уходить реальным клиникам. Включить боевой режим?',
+                    confirmLabel: 'Включить',
+                    danger: true,
+                }))
+            ) {
+                return;
+            }
+        }
+        form.setData('gate', { ...form.data.gate, mode });
+    };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.put('/admin/offers/settings', { preserveScroll: true, onSuccess: () => setSaved(true) });
     };
 
+    const gate = form.data.gate;
+
     return (
         <form className="stack" onSubmit={submit}>
+            <Panel title="Режим рассылок">
+                <div className="stack">
+                    <p className="text-sm text-muted">Пока режим не «боевой», исходящие письма, SMS и сообщения в мессенджерах не уйдут реальным клиникам без явного списка тестовых получателей.</p>
+                    <fieldset className="offers-gate-modes">
+                        <legend className="field__label">Режим</legend>
+                        <div className="offers-checks">
+                            <label className="offers-gate-modes__item">
+                                <input type="radio" name="gate_mode" checked={gate.mode === 'off'} onChange={() => void setGateMode('off')} />
+                                Выключены
+                            </label>
+                            <label className="offers-gate-modes__item">
+                                <input type="radio" name="gate_mode" checked={gate.mode === 'test'} onChange={() => void setGateMode('test')} />
+                                Только тестовые получатели
+                            </label>
+                            <label className="offers-gate-modes__item">
+                                <input
+                                    type="radio"
+                                    name="gate_mode"
+                                    checked={gate.mode === 'live'}
+                                    disabled={!isSuperadmin}
+                                    onChange={() => void setGateMode('live')}
+                                />
+                                Боевой режим{!isSuperadmin ? ' (только суперадмин)' : ''}
+                            </label>
+                        </div>
+                        {err['gate.mode'] ? (
+                            <p className="field__error" role="alert">
+                                {err['gate.mode']}
+                            </p>
+                        ) : null}
+                    </fieldset>
+                    <TextArea
+                        label="Тестовые получатели (по одному в строке)"
+                        value={gate.test_recipients}
+                        onChange={(e) => form.setData('gate', { ...gate, test_recipients: e.target.value })}
+                        hint="Телефоны, email, ссылки или id ВКонтакте. В тестовом режиме отправка возможна только на эти адреса."
+                        error={err['gate.test_recipients']}
+                        rows={5}
+                    />
+                </div>
+            </Panel>
+
             <Panel title="Демо-кабинет по умолчанию">
                 <div className="stack">
                     <p className="text-sm text-muted">Применяется к новым демо-ссылкам. Для конкретной ссылки ограничения меняются на странице КП.</p>

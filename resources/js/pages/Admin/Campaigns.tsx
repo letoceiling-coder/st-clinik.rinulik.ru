@@ -43,7 +43,14 @@ interface Draft {
     contacts: string[];
 }
 
+interface OutreachGateBadge {
+    mode: string;
+    label: string;
+    tone: string;
+}
+
 interface Props {
+    outreach_gate: OutreachGateBadge;
     campaigns: Paginated<CampaignRow>;
     templates: { id: number; name: string }[];
     cities: { id: number; name: string }[];
@@ -61,7 +68,7 @@ interface EstimateForm {
 export const CAMPAIGN_TONE: Record<string, Tone> = { draft: undefined, running: 'primary', paused: 'warning', completed: 'success' };
 
 export default function AdminCampaigns(props: Props) {
-    const { campaigns, statuses, channels } = props;
+    const { campaigns, statuses, channels, outreach_gate } = props;
     const [creating, setCreating] = useState(campaigns.data.length === 0);
 
     return (
@@ -71,6 +78,9 @@ export default function AdminCampaigns(props: Props) {
                 text="Массовая рассылка КП черновикам: email и SMS уходят автоматически, звонки и мессенджеры система готовит, а отправляет менеджер."
                 action={
                     <div className="row row--wrap offers-head-actions">
+                        <Badge tone={outreach_gate.tone as Tone}>
+                            Рассылки: {outreach_gate.label}
+                        </Badge>
                         <LinkButton href="/admin/offers" variant="ghost">
                             КП и демо
                         </LinkButton>

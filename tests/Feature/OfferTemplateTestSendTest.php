@@ -16,17 +16,20 @@ use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 /** Тестовая отправка шаблона КП: рабочие ссылки вместо условных, рекомендуемый текст. */
 class OfferTemplateTestSendTest extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(FoundationSeeder::class);
+        $this->setOutreachGateLive();
         Queue::fake();
         Mail::fake();
     }
@@ -35,8 +38,10 @@ class OfferTemplateTestSendTest extends TestCase
     {
         $template = OfferTemplate::factory()->create();
         $clinic = $this->draft('Дентал-Медиа');
+        $admin = $this->admin();
+        $this->allowOutreachTestRecipients($admin->email);
 
-        $this->actingAs($this->admin())->post('/admin/offers/templates/test', [
+        $this->actingAs($admin)->post('/admin/offers/templates/test', [
             ...$this->content(),
             'clinic_id' => $clinic->id,
             'template_id' => $template->id,
@@ -55,8 +60,10 @@ class OfferTemplateTestSendTest extends TestCase
         $template = OfferTemplate::factory()->create();
         $clinic = $this->draft('Улыбка');
         $offer = app(OfferService::class)->createFor($clinic, $template);
+        $admin = $this->admin();
+        $this->allowOutreachTestRecipients($admin->email);
 
-        $this->actingAs($this->admin())->post('/admin/offers/templates/test', [
+        $this->actingAs($admin)->post('/admin/offers/templates/test', [
             ...$this->content(), 'clinic_id' => $clinic->id, 'template_id' => $template->id, 'channel' => 'email',
         ])->assertSessionHas('success');
 

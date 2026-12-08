@@ -22,17 +22,20 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 /** КП из данных парсера: реальные тарифы, предпросмотр страницы, отправка, пробный период. */
 class OfferProposalTest extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(FoundationSeeder::class);
+        $this->setOutreachGateLive();
         Queue::fake();
     }
 

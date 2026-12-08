@@ -24,16 +24,19 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
+use Tests\Concerns\SetsOutreachGateLive;
 use Tests\TestCase;
 
 class OffersAndDemoTest extends TestCase
 {
     use RefreshDatabase;
+    use SetsOutreachGateLive;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(FoundationSeeder::class);
+        $this->setOutreachGateLive();
         Queue::fake();
     }
 

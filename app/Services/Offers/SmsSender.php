@@ -21,6 +21,8 @@ class SmsSender
             throw new RuntimeException('SMS-провайдер не настроен в центре интеграций.');
         }
 
+        app(OutreachGate::class)->assertCanSend('sms', $phone);
+
         $number = preg_replace('/\D+/', '', $phone) ?? '';
         $login = (string) config('services.sms.login');
         $key = (string) config('services.sms.api_key');
