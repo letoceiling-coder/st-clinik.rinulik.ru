@@ -43,7 +43,7 @@ class PhonePresenceCheckerTest extends TestCase
 
         $clinic = $this->clinicWithPhones('+79001234567', '+78631234567');
         Cache::flush();
-        $result = app(PhonePresenceChecker::class)->checkClinic($clinic);
+        $result = app(PhonePresenceChecker::class)->checkClinic($clinic, ['telegram', 'max']);
 
         $this->assertTrue(
             OrganizationContact::query()
@@ -82,7 +82,7 @@ class PhonePresenceCheckerTest extends TestCase
             ],
         ]);
         Cache::flush();
-        app(PhonePresenceChecker::class)->checkClinic($clinic);
+        app(PhonePresenceChecker::class)->checkClinic($clinic, ['telegram', 'max']);
         Http::assertNothingSent();
     }
 

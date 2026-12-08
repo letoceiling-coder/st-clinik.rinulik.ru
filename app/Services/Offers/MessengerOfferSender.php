@@ -178,6 +178,12 @@ class MessengerOfferSender
 
         $cached = Cache::remember("parser:messenger:available:{$channel}", 60, function () use ($channel): array {
             try {
+                if ($channel === 'whatsapp') {
+                    $profileId = $this->firstWhatsappProfileId($this->client->whatsappProfiles());
+
+                    return ['available' => $profileId !== null, 'profileId' => $profileId];
+                }
+
                 $connections = $this->client->connections();
             } catch (\Throwable) {
                 return ['available' => false, 'profileId' => null];
@@ -240,6 +246,27 @@ class MessengerOfferSender
                 continue;
             }
             if (in_array((string) ($row['status'] ?? ''), self::OK_STATUSES, true) && filled($row['id'] ?? null)) {
+                return (string) $row['id'];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function firstWhatsappProfileId(array $payload): ?string
+    {
+        $profiles = $payload['profiles'] ?? [];
+        if (! is_array($profiles)) {
+            return null;
+        }
+        foreach ($profiles as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            if (($row['status'] ?? '') === 'authorized'
+                && ($row['connected'] ?? false) === true
+                && filled($row['id'] ?? null)) {
                 return (string) $row['id'];
             }
         }

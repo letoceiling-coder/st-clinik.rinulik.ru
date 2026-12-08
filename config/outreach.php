@@ -75,6 +75,7 @@ return [
         'phone_check' => [
             'telegram' => ['min_interval' => 10, 'daily' => 100],
             'max' => ['min_interval' => 5, 'daily' => 200],
+            'whatsapp' => ['min_interval' => 10, 'daily' => 200],
         ],
     ],
 ];

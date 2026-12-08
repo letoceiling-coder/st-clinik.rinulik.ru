@@ -48,6 +48,23 @@ class ParserMessengerClient
     }
 
     /** @return array<string, mixed> */
+    public function whatsappProfiles(): array
+    {
+        return $this->request('GET', '/api/v1/whatsapp/profiles');
+    }
+
+    /**
+     * @param  list<string>  $phones
+     * @return array<string, mixed>
+     */
+    public function whatsappNumbers(string $profileId, array $phones): array
+    {
+        return $this->request('GET', "/api/v1/whatsapp/profiles/{$profileId}/numbers", null, [
+            'phones' => implode(',', $phones),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
     public function vkProfiles(): array
     {
         return $this->request('GET', '/api/v1/vk/profiles');

@@ -195,6 +195,10 @@ class ContactValidator
         }
 
         $name = $parsed['name'];
+        if ($this->isVkCommunity($name, $value)) {
+            return ['status' => 'invalid', 'note' => 'сообщество ВКонтакте — пишем только личным страницам', 'normalized' => null];
+        }
+
         if ($this->inDenylist('vk', strtolower($name))) {
             return ['status' => 'service', 'note' => 'служебная ссылка агрегатора', 'normalized' => 'vk.com/'.$name];
         }
@@ -301,7 +305,10 @@ class ContactValidator
                 : ['status' => 'invalid', 'note' => 'закрыты личные сообщения'];
         }
 
-        // Сообщество: открыты ли сообщения сообщества (club123/public123 — по числовому id).
+        if ($this->isVkCommunity($peer, $normalized)) {
+            return ['status' => 'invalid', 'note' => 'сообщество ВКонтакте — пишем только личным страницам'];
+        }
+
         $groupId = preg_replace('/^(club|public)(\d+)$/', '$2', $peer) ?? $peer;
         try {
             $group = $this->client->vkCall($profileId, 'groups.getById', ['group_id' => $groupId, 'fields' => 'can_message'])['response']['groups'][0] ?? null;
@@ -311,13 +318,11 @@ class ContactValidator
             }
             throw $e;
         }
-        if (! is_array($group)) {
-            return ['status' => 'not_found', 'note' => 'страница ВКонтакте не найдена'];
+        if (is_array($group)) {
+            return ['status' => 'invalid', 'note' => 'сообщество ВКонтакте — пишем только личным страницам'];
         }
 
-        return (int) ($group['can_message'] ?? 0) === 1
-            ? ['status' => 'ok', 'note' => 'сообщество, сообщения открыты']
-            : ['status' => 'invalid', 'note' => 'у сообщества закрыты сообщения'];
+        return ['status' => 'not_found', 'note' => 'страница ВКонтакте не найдена'];
     }
 
     private function shouldSkipRemote(OrganizationContact $contact): bool
@@ -400,6 +405,22 @@ class ContactValidator
     {
         return str_starts_with($name, 'wall-')
             || in_array(strtolower($name), ['app', 'write'], true);
+    }
+
+    private function isVkCommunity(string $peer, string $raw = ''): bool
+    {
+        $peer = trim($peer);
+        if (preg_match('/^(club|public|group)\d+$/i', $peer) === 1) {
+            return true;
+        }
+
+        $path = $this->urlPath($raw !== '' ? $raw : 'https://vk.com/'.$peer);
+        if ($path === null) {
+            return false;
+        }
+        $segment = explode('/', trim($path, '/'))[0] ?? '';
+
+        return preg_match('/^(club|public|group)\d+$/i', $segment) === 1;
     }
 
     private function urlPath(string $value): ?string

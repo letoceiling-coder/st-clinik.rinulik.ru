@@ -20,16 +20,16 @@ class PhonePresenceChecker
 
     /**
      * @param  list<string>  $channels
-     * @return array{rows: list<array{phone: string, telegram: bool|null|string, max: bool|null|string, note: string|null}>, pause: string|null}
+     * @return array{rows: list<array{phone: string, telegram: bool|null|string, whatsapp: bool|null|string, max: bool|null|string, note: string|null}>, pause: string|null}
      */
-    public function checkClinic(Clinic $clinic, array $channels = ['telegram', 'max']): array
+    public function checkClinic(Clinic $clinic, array $channels = ['telegram', 'whatsapp', 'max']): array
     {
         $rows = [];
         $pause = null;
         $phones = $this->collectPhones($clinic);
 
         foreach ($phones as $entry) {
-            $row = ['phone' => $entry['phone'], 'telegram' => null, 'max' => null, 'note' => $entry['note']];
+            $row = ['phone' => $entry['phone'], 'telegram' => null, 'whatsapp' => null, 'max' => null, 'note' => $entry['note']];
             if ($entry['note'] !== null) {
                 $rows[] = $row;
 
@@ -44,6 +44,13 @@ class PhonePresenceChecker
                 $cached = $this->cachedChannel($contact, $channel);
                 if ($cached !== null) {
                     $row[$channel] = $cached;
+
+                    continue;
+                }
+
+                if (! $this->channelConnected($channel)) {
+                    $row[$channel] = null;
+                    $row['note'] = $this->notConnectedNote($channel);
 
                     continue;
                 }
@@ -253,7 +260,33 @@ class PhonePresenceChecker
 
             return ($response['exists'] ?? false) === true;
         }
+        if ($channel === 'whatsapp') {
+            $profileId = $this->messenger->profileId('whatsapp') ?? throw new \RuntimeException('WhatsApp не подключён.');
+            $response = $this->client->whatsappNumbers($profileId, [$phone]);
+            $first = ($response['results'] ?? [])[0] ?? null;
+
+            return is_array($first) && ($first['exists'] ?? false) === true;
+        }
 
         throw new \InvalidArgumentException("Unsupported channel: {$channel}");
+    }
+
+    private function channelConnected(string $channel): bool
+    {
+        return match ($channel) {
+            'telegram' => true,
+            'max', 'whatsapp' => $this->messenger->profileId($channel) !== null,
+            default => false,
+        };
+    }
+
+    private function notConnectedNote(string $channel): string
+    {
+        return match ($channel) {
+            'whatsapp' => 'WhatsApp не подключён',
+            'max' => 'MAX не подключён',
+            'telegram' => 'Telegram не подключён',
+            default => mb_strtoupper($channel).' не подключён',
+        };
     }
 }
