@@ -164,6 +164,30 @@ class OfferProposalTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('trial.enabled', false)->where('trial.reason', 'Пробный период для этого ИНН уже использован.'));
     }
 
+    public function test_guest_claim_page_offers_social_return_and_refusal_link(): void
+    {
+        $offer = $this->offer();
+        $claimUrl = route('offer.claim.show', ['token' => $offer->token()]);
+
+        $this->get($claimUrl)->assertOk()
+            ->assertSessionHas('url.intended', $claimUrl)
+            ->assertInertia(fn ($page) => $page
+                ->component('Offer/Claim')
+                ->where('authenticated', false)
+                ->where('stop_url', route('offer.stop', ['code' => $offer->short_code])));
+    }
+
+    public function test_social_user_without_password_is_reminded_to_set_one_after_claim(): void
+    {
+        $offer = $this->offer();
+        $owner = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        $owner->forceFill(['password' => null])->save();
+
+        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $offer->token()]), ['confirm' => '1', 'agreement' => '1', 'publish' => '1'])
+            ->assertRedirect(route('cabinet.dashboard'))
+            ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Задайте пароль в профиле'));
+    }
+
     public function test_claim_needs_verified_email_and_sms_code_when_gateway_is_connected(): void
     {
         config(['services.sms.provider' => 'smsru', 'services.sms.api_key' => 'key']);

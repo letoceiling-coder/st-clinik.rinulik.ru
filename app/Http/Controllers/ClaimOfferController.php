@@ -32,7 +32,8 @@ class ClaimOfferController extends Controller
         $offer->loadMissing('clinic.organization');
         $trialReason = $offer->clinic->organization ? $trials->ineligibleReason($offer->clinic->organization, $offer->clinic) : null;
 
-        if ($user !== null && ! $user->hasVerifiedEmail()) {
+        // Гость вернётся сюда и после входа через Яндекс, VK или MAX, а не только по паролю.
+        if ($user === null || ! $user->hasVerifiedEmail()) {
             $request->session()->put('url.intended', route('offer.claim.show', ['token' => $token]));
         }
 
@@ -48,6 +49,7 @@ class ClaimOfferController extends Controller
             'register_url' => route('register.clinic', ['offer' => $token]),
             'verify_url' => route('verification.notice'),
             'agreement_url' => $trials->agreementUrl(),
+            'stop_url' => filled($offer->short_code) ? route('offer.stop', ['code' => $offer->short_code]) : null,
             'trial' => [
                 'enabled' => $monetization->trialEnabled() && $trialReason === null,
                 'days' => $monetization->trialDays(),
@@ -112,19 +114,22 @@ class ClaimOfferController extends Controller
         $organization = $claims->claim($offer, $user, $request);
         $clinic = $offer->clinic->fresh();
         $trial = $trials->request($organization, $clinic, $user, $request);
+        $passwordHint = blank($user->password) && ! $user->usesPlaceholderEmail()
+            ? ' Задайте пароль в профиле, чтобы входить и по e-mail.'
+            : '';
 
         // Карточка уже прошла модерацию и видна на сайте: она остаётся опубликованной, правки владельца пойдут через модерацию.
         if (in_array($clinic->status, ['approved', 'published', 'hidden'], true)) {
             $trialStarted = $trial && $trials->activateIfRequested($clinic) !== null;
 
-            return redirect()->route('cabinet.dashboard')->with('success', $trialStarted
+            return redirect()->route('cabinet.dashboard')->with('success', ($trialStarted
                 ? 'Клиника подключена, пробный период уже действует. Изменения в карточке публикуются после проверки модератором.'
-                : 'Клиника подключена. Изменения в карточке публикуются после проверки модератором.');
+                : 'Клиника подключена. Изменения в карточке публикуются после проверки модератором.').$passwordHint);
         }
 
-        return redirect()->route('cabinet.dashboard')->with('success', $trial
+        return redirect()->route('cabinet.dashboard')->with('success', ($trial
             ? 'Клиника подключена и отправлена на проверку. Пробный период начнётся сразу после одобрения модератором.'
-            : 'Клиника подключена и отправлена на проверку. После одобрения опубликуйте карточку в кабинете.');
+            : 'Клиника подключена и отправлена на проверку. После одобрения опубликуйте карточку в кабинете.').$passwordHint);
     }
 
     private function offer(string $token): Offer

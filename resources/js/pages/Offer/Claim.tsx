@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent, ReactNode } from 'react';
 import Icon from '@/components/Icon';
+import { SocialOAuthButtons } from '@/components/auth/SocialOAuthButtons';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Check, TextField } from '@/components/ui/Fields';
 import { Alert } from '@/components/ui/Misc';
@@ -17,6 +18,7 @@ interface Props {
     register_url: string;
     verify_url: string;
     agreement_url: string;
+    stop_url?: string | null;
     trial: { enabled: boolean; days: number; reason: string | null };
     sms: { required: boolean; phone: string | null; verified: boolean };
 }
@@ -35,7 +37,7 @@ function Step({ n, done, active, title, children }: { n: number; done: boolean; 
     );
 }
 
-export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, trial, sms }: Props) {
+export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, stop_url = null, trial, sms }: Props) {
     const { flash } = usePage<SharedProps>().props;
     const form = useForm({ confirm: false, agreement: false, publish: false, code: '' });
     const claimUrl = `/offer/${offer_token}/claim`;
@@ -75,6 +77,7 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                                 Зарегистрироваться
                             </LinkButton>
                         </div>
+                        {!authenticated ? <SocialOAuthButtons /> : null}
                     </Step>
 
                     <Step n={2} done={authenticated && email_verified} active={authenticated && !email_verified} title="Подтверждение e-mail">
@@ -138,6 +141,15 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                         Вернуться к предложению
                     </Link>
                 </p>
+                {stop_url ? (
+                    <p className="text-sm text-muted text-center">
+                        Не хотите размещаться?{' '}
+                        <a href={stop_url} className="link">
+                            Откажитесь от предложения
+                        </a>{' '}
+                        — карточка будет скрыта, а данные клиники можно удалить.
+                    </p>
+                ) : null}
             </div>
         </div>
     );
