@@ -126,6 +126,29 @@ class OutreachResponseFlowsTest extends TestCase
         Queue::assertPushed(SendReplyVideoJob::class, 1);
     }
 
+    public function test_test_video_is_counted_per_recipient_and_channel(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        ['clinic' => $clinic, 'telegram' => $tg] = $this->chainWithTelegramSent();
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['accounts' => [['service' => 'telegram', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/telegram/messages' => Http::response(['sentId' => 'tg-video-out', 'messageIds' => [77], 'chat' => ['id' => '555']]),
+        ]);
+        $this->allowOutreachTestRecipients('+79001110001', '+79001110002');
+        $sender = app(ReplyVideoSender::class);
+
+        // Между отправками сбрасываем лимит частоты: проверяем только учёт повторов.
+        $sender->send($clinic->id, $tg->offer_id, 'telegram', '+79001110001', null, true);
+        Cache::flush();
+        $sender->send($clinic->id, $tg->offer_id, 'telegram', '+79001110002', null, true);
+        Cache::flush();
+        $sender->send($clinic->id, $tg->offer_id, 'telegram', '+79001110002', null, true);
+
+        $this->assertSame(2, OutreachMessage::query()->where('kind', ReplyVideoSender::KIND)->where('is_test', true)->count());
+        $this->assertTrue($sender->alreadySent($clinic->id, true, 'telegram', '+79001110001'));
+        $this->assertFalse($sender->alreadySent($clinic->id, true, 'whatsapp', '+79001110001'));
+    }
+
     public function test_first_messenger_message_goes_without_links_when_link_follows_the_reply(): void
     {
         config(['outreach.reply_video.enabled' => true]);

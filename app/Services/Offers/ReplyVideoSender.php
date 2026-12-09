@@ -30,7 +30,7 @@ class ReplyVideoSender
 
     public function schedule(Clinic $clinic, ?Offer $offer, string $channel, string $to, ?int $recipientId, bool $isTest): void
     {
-        if (! $this->enabled() || ! in_array($channel, self::CHANNELS, true) || trim($to) === '' || $this->alreadySent($clinic->id, $isTest)) {
+        if (! $this->enabled() || ! in_array($channel, self::CHANNELS, true) || trim($to) === '' || $this->alreadySent($clinic->id, $isTest, $channel, $to)) {
             return;
         }
 
@@ -41,7 +41,7 @@ class ReplyVideoSender
     public function send(int $clinicId, ?int $offerId, string $channel, string $to, ?int $recipientId, bool $isTest): void
     {
         $clinic = Clinic::query()->find($clinicId);
-        if ($clinic === null || ! $this->enabled() || $this->alreadySent($clinicId, $isTest) || $this->stopped($clinic, $channel, $to, $recipientId, $isTest)) {
+        if ($clinic === null || ! $this->enabled() || $this->alreadySent($clinicId, $isTest, $channel, $to) || $this->stopped($clinic, $channel, $to, $recipientId, $isTest)) {
             return;
         }
 
@@ -54,7 +54,7 @@ class ReplyVideoSender
 
         $offer = $offerId !== null ? Offer::query()->find($offerId) : null;
         $text = $this->text($offer);
-        $clientRef = ($isTest ? 'test:' : '').'video:'.$clinicId;
+        $clientRef = $isTest ? 'test:video:'.$clinicId.':'.$channel.':'.now()->timestamp : 'video:'.$clinicId;
         $context = [
             'campaign_recipient_id' => $isTest ? null : $recipientId,
             'offer_id' => $offer?->id,
@@ -80,12 +80,17 @@ class ReplyVideoSender
         $message->forceFill(['kind' => self::KIND])->save();
     }
 
-    public function alreadySent(int $clinicId, bool $isTest): bool
+    /**
+     * Клинике ролик уходит один раз. Тестовые отправки считаются по каждому получателю и каналу,
+     * иначе второй тестовый номер той же клиники ролика не получит.
+     */
+    public function alreadySent(int $clinicId, bool $isTest, ?string $channel = null, ?string $to = null): bool
     {
         return OutreachMessage::query()
             ->where('clinic_id', $clinicId)
             ->where('kind', self::KIND)
             ->where('is_test', $isTest)
+            ->when($isTest && $channel !== null && $to !== null, fn ($query) => $query->where('channel', $channel)->where('recipient', $to))
             ->exists();
     }
 
