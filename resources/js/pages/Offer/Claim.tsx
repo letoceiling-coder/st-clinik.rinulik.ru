@@ -37,7 +37,7 @@ function Step({ n, done, active, title, children }: { n: number; done: boolean; 
     );
 }
 
-export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, stop_url = null, trial, sms }: Props) {
+export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, stop_url = null, sms }: Props) {
     const { flash } = usePage<SharedProps>().props;
     const form = useForm({ confirm: false, agreement: false, publish: false, code: '' });
     const claimUrl = `/offer/${offer_token}/claim`;
@@ -55,16 +55,12 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                 <p className="text-muted">
                     «{clinic_name}»{organization_name !== clinic_name ? ` · ${organization_name}` : ''}. {published ? 'Карточка уже на сайте — подтвердите, что представляете клинику, и управляйте ею сами.' : 'Карточка уже подготовлена — осталось подтвердить, что вы представляете клинику.'}
                 </p>
-                {trial.enabled ? (
-                    <div className="claim-trial">
-                        <Icon name="sparkle" size={20} />
-                        <span>
-                            <b>Размещение бесплатное.</b> Расширенный тариф — {trial.days} дней в подарок, {published ? 'включится сразу после подключения.' : 'включится после проверки карточки модератором.'} Без привязки карты.
-                        </span>
-                    </div>
-                ) : trial.reason ? (
-                    <Alert tone="muted">{trial.reason} Подключение и бесплатное размещение доступны.</Alert>
-                ) : null}
+                <div className="claim-trial">
+                    <Icon name="sparkle" size={20} />
+                    <span>
+                        <b>Размещение бесплатное</b> — без оплаты и без привязки карты. Платно только продвижение, по желанию.
+                    </span>
+                </div>
                 {flash?.error ? <Alert tone="warning">{flash.error}</Alert> : null}
                 {flash?.success ? <Alert tone="success">{flash.success}</Alert> : null}
 

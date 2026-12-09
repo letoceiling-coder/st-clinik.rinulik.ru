@@ -26,15 +26,15 @@ class OfferRenderer
         '{org.name}' => 'Название клиники',
         '{city}' => 'Город',
         '{city.in}' => 'Город в предложном падеже: «в Казани»',
-        '{org.rating}' => 'Рейтинг на Яндекс Картах',
-        '{org.reviews}' => 'Отзывов на Яндекс Картах',
+        '{org.rating}' => 'Рейтинг клиники',
+        '{org.reviews}' => 'Количество отзывов',
         '{competitors_in_city}' => 'Стоматологий в городе (по данным парсера)',
         '{platform.clinics_in_city}' => 'Клиник города на МирКлиник',
         '{platform.visitors_in_city}' => 'Просмотров карточек клиник города на МирКлиник',
         '{org.address}' => 'Адрес клиники',
         '{org.phone}' => 'Телефон клиники',
         '{org.hours}' => 'Часы работы',
-        '{org.categories}' => 'Рубрики на Яндекс Картах',
+        '{org.categories}' => 'Рубрики клиники',
         '{org.services_count}' => 'Услуг найдено в карточке',
         '{org.photos_count}' => 'Фото найдено в карточке',
         '{tariffs}' => 'Тарифы платформы (из раздела «Тарифы»)',
@@ -333,7 +333,8 @@ class OfferRenderer
             ->map(fn (PromotionPackage $p) => [
                 'name' => (string) $p->name,
                 'description' => $p->description,
-                'price' => $this->promotions->resolvePrice('package', $p->id, $cityId)?->price,
+                // Цены продвижения хранятся в копейках.
+                'price' => ($kopecks = $this->promotions->resolvePrice('package', $p->id, $cityId)?->price) !== null ? (int) round($kopecks / 100) : null,
                 'days' => (int) $p->duration_days,
             ])
             ->values()->all();

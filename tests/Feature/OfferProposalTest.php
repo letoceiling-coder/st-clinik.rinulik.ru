@@ -39,7 +39,7 @@ class OfferProposalTest extends TestCase
         Queue::fake();
     }
 
-    public function test_offer_page_shows_admin_tariffs_trial_and_prepared_card(): void
+    public function test_offer_page_hides_tariffs_and_shows_prepared_card(): void
     {
         Tariff::query()->update(['is_active' => false]);
         Tariff::query()->create(['name' => 'Профи', 'slug' => 'profi-test', 'price' => 490000, 'duration_days' => 30, 'max_doctors' => 10, 'features' => [Tariff::FEATURE_ONLINE_BOOKING], 'is_active' => true]);
@@ -47,10 +47,8 @@ class OfferProposalTest extends TestCase
 
         $this->get($offer->url())->assertOk()->assertInertia(fn ($page) => $page
             ->component('Offer/Show')
-            ->where('plans.0.name', 'Профи')
-            ->where('plans.0.price', 4900)
-            ->where('plans.0.features.0', 'Онлайн-запись')
-            ->where('trial.days', 30)
+            ->missing('plans')
+            ->missing('tariffs')
             ->where('preview_url', route('offer.preview', ['code' => $offer->short_code]))
             ->has('prepared', 8));
 

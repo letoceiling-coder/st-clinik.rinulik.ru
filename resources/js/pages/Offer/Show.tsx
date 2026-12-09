@@ -5,7 +5,6 @@ import { AnchorButton, Button } from '@/components/ui/Button';
 import { Check, PhoneField, TextArea, TextField } from '@/components/ui/Fields';
 import Icon from '@/components/Icon';
 import { Alert } from '@/components/ui/Misc';
-import { money } from '@/lib/format';
 import type { ClinicCardData, SharedProps } from '@/lib/types';
 
 interface Props {
@@ -19,8 +18,6 @@ interface Props {
         platform_clinics: number;
         platform_views: string;
     };
-    tariffs: { name: string; description: string | null; price: number | null; days: number }[];
-    plans: { name: string; description: string | null; price: number; days: number; is_free: boolean; limits: string[]; features: string[] }[];
     prepared: { label: string; value: string | null; done: boolean }[];
     extra_html: string | null;
     trial: { enabled: boolean; days: number };
@@ -40,11 +37,8 @@ export default function OfferShow({
     offer,
     clinic,
     stats,
-    tariffs,
-    plans,
     prepared,
     extra_html,
-    trial,
     preview_url,
     about_url,
     demo_url,
@@ -115,7 +109,7 @@ export default function OfferShow({
             {flash?.error ? <Alert tone="warning">{flash.error}</Alert> : null}
 
             <section className="offer-stats" aria-label="Клиника и город">
-                <Stat label="Рейтинг на Яндекс Картах" value={stats.yandex_rating ? stats.yandex_rating.toFixed(1).replace('.', ',') : '—'} hint={`${stats.yandex_reviews} отзывов`} />
+                {stats.yandex_rating ? <Stat label="Рейтинг клиники" value={stats.yandex_rating.toFixed(1).replace('.', ',')} hint={`Отзывов: ${stats.yandex_reviews}`} /> : null}
                 <Stat label={`Стоматологий${stats.city ? ` в городе ${stats.city}` : ''}`} value={String(stats.competitors)} hint="ваши конкуренты за пациента" />
                 <Stat label="Клиник уже на МирКлиник" value={String(stats.platform_clinics)} hint="в этом городе" />
                 <Stat label="Просмотров карточек клиник" value={stats.platform_views} hint="в этом городе" />
@@ -160,54 +154,12 @@ export default function OfferShow({
                 </ul>
             </section>
 
-            {plans.length > 0 ? (
-                <section className="stack">
-                    <h2 className="offer-section-title">Тарифы</h2>
-                    {trial.enabled ? (
-                        <p className="text-sm">
-                            <b>Размещение в каталоге бесплатное.</b> Расширенный тариф — первые {trial.days} дней в подарок, без привязки карты.
-                        </p>
-                    ) : null}
-                    <div className="offer-tariffs">
-                        {plans.map((t) => (
-                            <div key={t.name} className="offer-tariff card">
-                                <b>{t.name}</b>
-                                {t.description ? <p className="text-sm text-muted">{t.description}</p> : null}
-                                <div className="offer-tariff__price">
-                                    {t.is_free ? 'Бесплатно' : money(t.price)}
-                                    {t.is_free ? null : <span className="text-sm text-muted"> / {t.days} дн.</span>}
-                                </div>
-                                <ul className="offer-tariff__list">
-                                    {[...t.features, ...t.limits].map((f) => (
-                                        <li key={f}>
-                                            <Icon name="check" size={16} /> {f}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            ) : null}
-
-            {tariffs.length > 0 ? (
-                <section className="stack">
-                    <h2 className="offer-section-title">Продвижение в каталоге</h2>
-                    <div className="offer-tariffs">
-                        {tariffs.map((t) => (
-                            <div key={t.name} className="offer-tariff card">
-                                <b>{t.name}</b>
-                                {t.description ? <p className="text-sm text-muted">{t.description}</p> : null}
-                                <div className="offer-tariff__price">
-                                    {t.price !== null ? money(t.price) : 'по запросу'}
-                                    <span className="text-sm text-muted"> / {t.days} дн.</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                    <p className="text-xs text-muted">Дополнительные пакеты поднимают карточку в выдаче. Цены указаны для вашего города.</p>
-                </section>
-            ) : null}
+            <section className="offer-free card stack">
+                <h2 className="offer-section-title">Размещение бесплатное</h2>
+                <p className="text-sm">
+                    Страница клиники в каталоге, онлайн-запись и личный кабинет — бесплатно, без оплаты и без привязки карты. Платно только продвижение: подъём в подборке «Рекомендуем» и баннеры. Его можно подключить в кабинете, если захотите.
+                </p>
+            </section>
 
             <section id="connect" className="offer-connect card">
                 <div className="stack">

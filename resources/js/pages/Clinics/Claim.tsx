@@ -64,7 +64,7 @@ function AgreementChecks({ authority, agreement, errors, onChange, agreementUrl 
     );
 }
 
-export default function ClinicClaim({ clinic, authenticated, email_verified, email, blocked_reason, register_url, verify_url, agreement_url, privacy_url, trial, sms, pending }: Props) {
+export default function ClinicClaim({ clinic, authenticated, email_verified, email, blocked_reason, register_url, verify_url, agreement_url, privacy_url, sms, pending }: Props) {
     const { flash } = usePage<SharedProps>().props;
     const base = `/clinics/${clinic.slug}/claim`;
     const ready = authenticated && email_verified && blocked_reason === null;
@@ -97,14 +97,12 @@ export default function ClinicClaim({ clinic, authenticated, email_verified, ema
                 <p className="text-muted">
                     «{clinic.name}»{clinic.address ? `, ${clinic.address}` : ''}. Подтвердите, что представляете клинику, — и управляйте карточкой сами: цены, врачи, фото, ответы на отзывы и заявки пациентов.
                 </p>
-                {trial.enabled ? (
-                    <div className="claim-trial">
-                        <Icon name="sparkle" size={20} />
-                        <span>
-                            <b>{trial.days} дней бесплатно</b> — расширенный тариф включится сразу после подтверждения прав. Без привязки карты.
-                        </span>
-                    </div>
-                ) : null}
+                <div className="claim-trial">
+                    <Icon name="sparkle" size={20} />
+                    <span>
+                        <b>Размещение бесплатное</b> — без оплаты и без привязки карты. Платно только продвижение, по желанию.
+                    </span>
+                </div>
                 {flash?.error ? <Alert tone="warning">{flash.error}</Alert> : null}
                 {flash?.success ? <Alert tone="success">{flash.success}</Alert> : null}
                 {authenticated && blocked_reason ? <Alert tone="warning">{blocked_reason}</Alert> : null}

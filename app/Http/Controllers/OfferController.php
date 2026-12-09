@@ -199,8 +199,6 @@ class OfferController extends Controller
                 'platform_clinics' => (int) $vars['{platform.clinics_in_city}'],
                 'platform_views' => $vars['{platform.visitors_in_city}'],
             ],
-            'tariffs' => $demo === null || $demo->show_tariffs ? $renderer->tariffList((int) $clinic->city_id) : [],
-            'plans' => $demo === null || $demo->show_tariffs ? $renderer->plans() : [],
             'prepared' => $this->prepared($clinic, $parsed),
             'extra_html' => filled($offer->extra_note) ? $renderer->toHtml((string) $offer->extra_note) : null,
             'trial' => ['enabled' => $monetization->trialEnabled(), 'days' => $monetization->trialDays()],
