@@ -19,25 +19,26 @@
                             <table role="presentation" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td style="vertical-align:middle;padding-right:10px;"><img src="{{ $logoUrl }}" width="36" height="36" alt="" style="display:block;border:0;border-radius:10px;"></td>
-                                    <td style="vertical-align:middle;font:700 20px/1 Arial,sans-serif;color:#151613;">МирКлиник</td>
+                                    <td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:20px;line-height:24px;font-weight:700;color:#151613;">МирКлиник</td>
+                                    <td style="vertical-align:middle;padding-left:12px;"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#f0f7de;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:16px;font-weight:700;color:#151613;">Каталог стоматологий</span></td>
                                 </tr>
                             </table>
                         </td>
                     </tr>
                     <tr>
-                        <td style="background:#ffffff;border-radius:24px;padding:36px 32px 28px;">
+                        <td bgcolor="#ffffff" style="background:#ffffff;border-radius:24px;padding:36px 32px 22px;">
                             {!! $styledBody !!}
                         </td>
                     </tr>
                     @if ($offerUrl)
                     <tr>
                         <td style="padding-top:16px;">
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#171816;border-radius:24px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#171816" style="background:#171816;border-radius:24px;">
                                 <tr>
-                                    <td style="padding:28px 32px 8px;font:700 18px/1.3 Arial,sans-serif;color:#f5f4f0;">Как это работает — за минуту</td>
+                                    <td style="padding:28px 32px 8px;font-family:Arial,Helvetica,sans-serif;font-size:19px;line-height:26px;font-weight:700;color:#f5f4f0;">Как это работает — за минуту</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:8px 32px 0;font:400 14px/1.5 Arial,sans-serif;color:#c9cac4;">Короткое видео: как пациенты находят клинику, записываются онлайн и как к вам приходят заявки.</td>
+                                    <td style="padding:8px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#c9cac4;">Короткое видео: как пациенты находят клинику, записываются онлайн и как к вам приходят заявки.</td>
                                 </tr>
                                 <tr>
                                     <td style="padding:16px 32px 0;">
@@ -45,10 +46,8 @@
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:20px 32px 28px;">
-                                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#caf65a;">
-                                            <a href="{{ $offerUrl }}" style="display:inline-block;padding:14px 28px;font:600 15px/1.2 Arial,sans-serif;color:#151613;text-decoration:none;border-radius:999px;">▶ Смотреть видео</a>
-                                        </td></tr></table>
+                                    <td style="padding:4px 32px 12px;">
+                                        {!! \App\Mail\OfferMail::button($offerUrl, '▶&nbsp;Смотреть видео') !!}
                                     </td>
                                 </tr>
                             </table>
@@ -56,7 +55,7 @@
                     </tr>
                     @endif
                     <tr>
-                        <td style="padding:20px 8px 0;font:400 12px/1.6 Arial,sans-serif;color:#5f615a;">
+                        <td style="padding:20px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:19px;color:#5f615a;">
                             Вы получили это письмо как представитель клиники: контакты взяты из открытых источников.
                             <a href="{{ $unsubscribeUrl }}" style="color:#5f615a;">Отписаться от писем</a>.
                             @if ($stopUrl)
