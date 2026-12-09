@@ -21,6 +21,7 @@ interface Props {
     stop_url?: string | null;
     trial: { enabled: boolean; days: number; reason: string | null };
     sms: { required: boolean; phone: string | null; verified: boolean };
+    needs_password?: boolean;
 }
 
 function Step({ n, done, active, title, children }: { n: number; done: boolean; active: boolean; title: string; children?: ReactNode }) {
@@ -37,9 +38,9 @@ function Step({ n, done, active, title, children }: { n: number; done: boolean; 
     );
 }
 
-export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, stop_url = null, sms }: Props) {
+export default function OfferClaim({ offer_token, clinic_name, organization_name, published = false, authenticated, email_verified, email, register_url, verify_url, agreement_url, stop_url = null, sms, needs_password = false }: Props) {
     const { flash } = usePage<SharedProps>().props;
-    const form = useForm({ confirm: false, agreement: false, publish: false, code: '' });
+    const form = useForm({ confirm: false, agreement: false, publish: false, code: '', password: '', password_confirmation: '' });
     const claimUrl = `/offer/${offer_token}/claim`;
     const needsCode = sms.required && !sms.verified;
 
@@ -104,6 +105,29 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                                     onChange={(e) => form.setData('code', e.target.value.replace(/\D/g, ''))}
                                     error={form.errors.code}
                                 />
+                            ) : null}
+                            {needs_password ? (
+                                <div className="stack-sm">
+                                    <p className="text-sm text-muted">Вы вошли через соцсеть. Придумайте пароль — с ним можно войти в кабинет по e-mail {email ?? ''} с любого устройства.</p>
+                                    <TextField
+                                        label="Пароль для входа"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        required
+                                        hint="Не короче 8 символов, буквы и цифры"
+                                        value={form.data.password}
+                                        onChange={(e) => form.setData('password', e.target.value)}
+                                        error={form.errors.password}
+                                    />
+                                    <TextField
+                                        label="Повторите пароль"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        required
+                                        value={form.data.password_confirmation}
+                                        onChange={(e) => form.setData('password_confirmation', e.target.value)}
+                                    />
+                                </div>
                             ) : null}
                             <Check checked={form.data.confirm} onChange={(e) => form.setData('confirm', e.target.checked)} error={form.errors.confirm} label="Подтверждаю, что уполномочен(а) представлять эту клинику" />
                             <Check

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ClinicConnectedMail;
 use App\Models\Offer;
+use App\Models\User;
 use App\Services\Monetization\ClinicTrialService;
 use App\Services\Monetization\MonetizationSettings;
 use App\Services\Organization\ClaimVerification;
@@ -10,13 +12,16 @@ use App\Services\Organization\OrganizationClaimService;
 use App\Services\Seo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
 
 /**
  * Подключение клиники по КП: вход, подтверждение email (и SMS-код, если доступен), принятие соглашения
- * и согласие на публикацию. Клиника уходит на модерацию, пробный период включается после одобрения.
+ * и согласие на публикацию. Кто вошёл через соцсеть, задаёт пароль на последнем шаге, чтобы входить и по e-mail.
  */
 class ClaimOfferController extends Controller
 {
@@ -50,6 +55,7 @@ class ClaimOfferController extends Controller
             'verify_url' => route('verification.notice'),
             'agreement_url' => $trials->agreementUrl(),
             'stop_url' => filled($offer->short_code) ? route('offer.stop', ['code' => $offer->short_code]) : null,
+            'needs_password' => $user !== null && $this->needsPassword($user),
             'trial' => [
                 'enabled' => $monetization->trialEnabled() && $trialReason === null,
                 'days' => $monetization->trialDays(),
@@ -83,15 +89,20 @@ class ClaimOfferController extends Controller
         $user = $request->user();
         abort_unless($user, 403);
 
-        $request->validate([
+        $needsPassword = $this->needsPassword($user);
+        $data = $request->validate([
             'confirm' => ['accepted'],
             'agreement' => ['accepted'],
             'publish' => ['accepted'],
             'code' => ['nullable', 'string', 'max:10'],
+            'password' => $needsPassword ? ['required', 'confirmed', Password::min(8)->letters()->numbers()] : ['prohibited'],
         ], [
             'confirm.accepted' => 'Подтвердите, что вы уполномочены управлять этой клиникой.',
             'agreement.accepted' => 'Нужно принять соглашение с клиникой.',
             'publish.accepted' => 'Нужно согласие на публикацию карточки после проверки.',
+            'password.required' => 'Придумайте пароль — с ним вы сможете входить в кабинет по e-mail.',
+            'password.confirmed' => 'Пароли не совпадают.',
+            'password.prohibited' => 'Пароль уже задан, его можно сменить в профиле.',
         ]);
 
         if (! $user->hasVerifiedEmail()) {
@@ -112,24 +123,23 @@ class ClaimOfferController extends Controller
         }
 
         $organization = $claims->claim($offer, $user, $request);
+        if ($needsPassword) {
+            $user->update(['password' => $data['password']]);
+        }
         $clinic = $offer->clinic->fresh();
         $trial = $trials->request($organization, $clinic, $user, $request);
-        $passwordHint = blank($user->password) && ! $user->usesPlaceholderEmail()
-            ? ' Задайте пароль в профиле, чтобы входить и по e-mail.'
-            : '';
+        $this->sendConnectedMail($user->fresh(), (string) $clinic->name);
 
         // Карточка уже прошла модерацию и видна на сайте: она остаётся опубликованной, правки владельца пойдут через модерацию.
         if (in_array($clinic->status, ['approved', 'published', 'hidden'], true)) {
-            $trialStarted = $trial && $trials->activateIfRequested($clinic) !== null;
+            if ($trial) {
+                $trials->activateIfRequested($clinic);
+            }
 
-            return redirect()->route('cabinet.dashboard')->with('success', ($trialStarted
-                ? 'Клиника подключена, пробный период уже действует. Изменения в карточке публикуются после проверки модератором.'
-                : 'Клиника подключена. Изменения в карточке публикуются после проверки модератором.').$passwordHint);
+            return redirect()->route('cabinet.dashboard')->with('success', 'Клиника подключена. Изменения в карточке публикуются после проверки модератором.');
         }
 
-        return redirect()->route('cabinet.dashboard')->with('success', ($trial
-            ? 'Клиника подключена и отправлена на проверку. Пробный период начнётся сразу после одобрения модератором.'
-            : 'Клиника подключена и отправлена на проверку. После одобрения опубликуйте карточку в кабинете.').$passwordHint);
+        return redirect()->route('cabinet.dashboard')->with('success', 'Клиника подключена и отправлена на проверку. После одобрения опубликуйте карточку в кабинете.');
     }
 
     private function offer(string $token): Offer
@@ -138,5 +148,30 @@ class ClaimOfferController extends Controller
         abort_unless($offer, 404);
 
         return $offer;
+    }
+
+    /** Пароль нужен тому, кто вошёл через соцсеть и указал настоящий e-mail: без пароля по e-mail не войти. */
+    private function needsPassword(User $user): bool
+    {
+        return blank($user->password) && ! $user->usesPlaceholderEmail();
+    }
+
+    /** Памятка, как входить в кабинет. Ошибка почты не должна мешать подключению. */
+    private function sendConnectedMail(User $user, string $clinicName): void
+    {
+        if ($user->usesPlaceholderEmail() || blank($user->email)) {
+            return;
+        }
+
+        try {
+            Mail::to($user->email)->send(new ClinicConnectedMail(
+                clinicName: $clinicName,
+                email: (string) $user->email,
+                hasPassword: filled($user->password),
+                providers: $user->socialAccounts()->pluck('provider')->all(),
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('clinic connected mail failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+        }
     }
 }

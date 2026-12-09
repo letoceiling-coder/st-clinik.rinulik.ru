@@ -30,8 +30,15 @@ class DashboardController extends CabinetController
         $since = now()->subDays(30);
 
         $leads30 = Lead::where('clinic_id', $branch->id)->where('created_at', '>=', $since);
+        $user = $request->user();
 
         return $this->render($request, 'Cabinet/Dashboard', 'Кабинет клиники', [
+            // Как владелец будет входить: пароль и привязанные соцсети. Карточка в кабинете подсказывает, чего не хватает.
+            'login_setup' => $user?->role === 'clinic_owner' ? [
+                'has_password' => filled($user->password),
+                'email' => $user->usesPlaceholderEmail() ? null : $user->email,
+                'linked' => $user->socialAccounts()->pluck('provider')->values()->all(),
+            ] : null,
             'completeness' => $metrics->completeness($branch),
             'kpi' => [
                 'leads_30d' => (clone $leads30)->count(),

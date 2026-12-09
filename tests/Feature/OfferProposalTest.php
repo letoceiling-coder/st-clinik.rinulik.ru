@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\ClinicConnectedMail;
 use App\Mail\OfferMail;
 use App\Models\City;
 use App\Models\Clinic;
@@ -19,6 +20,8 @@ use App\Services\Offers\OfferService;
 use App\Services\Parser\ParsedOrganizationImporter;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -175,15 +178,61 @@ class OfferProposalTest extends TestCase
                 ->where('stop_url', route('offer.stop', ['code' => $offer->short_code])));
     }
 
-    public function test_social_user_without_password_is_reminded_to_set_one_after_claim(): void
+    public function test_social_user_sets_password_on_claim_and_can_log_in_with_it(): void
     {
+        Mail::fake();
+        $offer = $this->offer();
+        $owner = User::factory()->create(['role' => 'user', 'status' => 'active', 'email' => 'owner@clinic.test']);
+        $owner->forceFill(['password' => null])->save();
+        $token = $offer->token();
+
+        $this->actingAs($owner)->get(route('offer.claim.show', ['token' => $token]))
+            ->assertInertia(fn ($page) => $page->where('needs_password', true));
+
+        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $token]), ['confirm' => '1', 'agreement' => '1', 'publish' => '1'])
+            ->assertSessionHasErrors('password');
+        $this->assertNull($offer->clinic->organization->fresh()->owner_id);
+
+        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $token]), [
+            'confirm' => '1', 'agreement' => '1', 'publish' => '1',
+            'password' => 'Secret123', 'password_confirmation' => 'Secret123',
+        ])->assertRedirect(route('cabinet.dashboard'));
+
+        $this->assertTrue(Hash::check('Secret123', (string) $owner->fresh()->password));
+        Mail::assertSent(ClinicConnectedMail::class, fn (ClinicConnectedMail $mail) => $mail->hasTo('owner@clinic.test') && $mail->hasPassword);
+
+        Auth::logout();
+        $this->post('/login', ['email' => 'owner@clinic.test', 'password' => 'Secret123'])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($owner->fresh());
+    }
+
+    public function test_user_with_password_is_not_asked_for_one_on_claim(): void
+    {
+        Mail::fake();
         $offer = $this->offer();
         $owner = User::factory()->create(['role' => 'user', 'status' => 'active']);
-        $owner->forceFill(['password' => null])->save();
+        $token = $offer->token();
 
-        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $offer->token()]), ['confirm' => '1', 'agreement' => '1', 'publish' => '1'])
+        $this->actingAs($owner)->get(route('offer.claim.show', ['token' => $token]))
+            ->assertInertia(fn ($page) => $page->where('needs_password', false));
+        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $token]), ['confirm' => '1', 'agreement' => '1', 'publish' => '1'])
             ->assertRedirect(route('cabinet.dashboard'))
-            ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Задайте пароль в профиле'));
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_cabinet_shows_login_setup_for_clinic_owner(): void
+    {
+        Mail::fake();
+        $offer = $this->offer();
+        $owner = User::factory()->create(['role' => 'user', 'status' => 'active']);
+        $this->actingAs($owner)->post(route('offer.claim.store', ['token' => $offer->token()]), ['confirm' => '1', 'agreement' => '1', 'publish' => '1']);
+
+        $owner->socialAccounts()->create(['provider' => 'vk', 'provider_user_id' => 'vk-1']);
+
+        $this->actingAs($owner->fresh())->get(route('cabinet.dashboard'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Cabinet/Dashboard')
+                ->where('login_setup.has_password', true)
+                ->where('login_setup.linked', ['vk']));
     }
 
     public function test_claim_needs_verified_email_and_sms_code_when_gateway_is_connected(): void
