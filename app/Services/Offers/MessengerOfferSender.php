@@ -47,6 +47,9 @@ class MessengerOfferSender
             $snapshot = (array) $offer->snapshot;
             $key = in_array($channel, ['telegram', 'max', 'vk', 'whatsapp'], true) ? $channel : 'messenger';
             $text = (string) ($snapshot[$key] ?? $snapshot['messenger'] ?? '');
+            if ($key !== 'messenger' && $this->linkAfterReply($offer, $text)) {
+                return trim($text);
+            }
         }
 
         $short = $offer->shortUrl();
@@ -57,6 +60,19 @@ class MessengerOfferSender
         $stopUrl = route('offer.stop', ['code' => $offer->short_code]);
 
         return app(OfferRenderer::class)->withOptOutLine($text, $stopUrl);
+    }
+
+    /**
+     * Первое сообщение без ссылок: если в тексте канала нет ссылки на КП, ссылку и строку отказа
+     * не дописываем — их пришлёт ReplyVideoSender после ответа клиники.
+     */
+    private function linkAfterReply(Offer $offer, string $text): bool
+    {
+        if (! (bool) config('outreach.link_after_reply', true) || ! (bool) config('outreach.reply_video.enabled', true)) {
+            return false;
+        }
+
+        return trim($text) !== '' && ! str_contains($text, 'http') && ! str_contains($text, $offer->shortUrl());
     }
 
     public function send(CampaignRecipient $recipient, ?User $by): void

@@ -129,12 +129,22 @@ class ReplyVideoSender
     {
         $text = (string) config('outreach.reply_video.text');
         $link = $offer?->shortUrl() ?? '';
+        $values = [
+            '{offer_link}' => $link,
+            '{stop_link}' => $link !== '' && filled($offer?->short_code) ? route('offer.stop', ['code' => $offer->short_code]) : '',
+            '{org.name}' => (string) ($offer?->clinic?->name ?? ''),
+        ];
 
-        if ($link === '') {
-            return trim(implode("\n", array_filter(preg_split('/\R/u', $text) ?: [], fn (string $line) => ! str_contains($line, '{offer_link}'))));
+        $lines = [];
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            if (($values['{offer_link}'] === '' && str_contains($line, '{offer_link}'))
+                || ($values['{stop_link}'] === '' && str_contains($line, '{stop_link}'))) {
+                continue;
+            }
+            $lines[] = strtr($line, $values);
         }
 
-        return str_replace('{offer_link}', $link, $text);
+        return trim(implode("\n", $lines));
     }
 
     private function enabled(): bool

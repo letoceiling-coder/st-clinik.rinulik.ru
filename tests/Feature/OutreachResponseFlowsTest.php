@@ -18,6 +18,7 @@ use App\Models\ParserEvent;
 use App\Models\User;
 use App\Services\Offers\CampaignService;
 use App\Services\Offers\MessengerEventHandler;
+use App\Services\Offers\MessengerOfferSender;
 use App\Services\Offers\OfferService;
 use App\Services\Offers\OptOutService;
 use App\Services\Offers\OutreachChainRunner;
@@ -109,7 +110,10 @@ class OutreachResponseFlowsTest extends TestCase
 
         $video = OutreachMessage::query()->where('kind', ReplyVideoSender::KIND)->sole();
         $this->assertSame($clinic->id, $video->clinic_id);
-        $this->assertStringContainsString(Offer::query()->findOrFail($tg->offer_id)->shortUrl(), (string) $video->text);
+        $offer = Offer::query()->findOrFail($tg->offer_id);
+        $this->assertStringContainsString($offer->shortUrl(), (string) $video->text);
+        $this->assertStringContainsString(route('offer.stop', ['code' => $offer->short_code]), (string) $video->text);
+        $this->assertStringContainsString('«'.$clinic->name.'»', (string) $video->text);
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/v1/telegram/messages')
             && ($request['media'][0]['type'] ?? null) === 'video'
             && str_ends_with((string) ($request['media'][0]['url'] ?? ''), '/media/offer/short-vertical.mp4'));
@@ -120,6 +124,42 @@ class OutreachResponseFlowsTest extends TestCase
             'inReplyTo' => ['clientRef' => 'cr:'.$tg->id],
         ]));
         Queue::assertPushed(SendReplyVideoJob::class, 1);
+    }
+
+    public function test_first_messenger_message_goes_without_links_when_link_follows_the_reply(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        ['telegram' => $tg] = $this->chainWithTelegramSent();
+        $offer = Offer::query()->findOrFail($tg->offer_id);
+        $offer->update(['snapshot' => [...(array) $offer->snapshot, 'telegram' => 'Здравствуйте!
+
+Прислать ссылку на страницу клиники?']]);
+        $sender = app(MessengerOfferSender::class);
+
+        $text = $sender->composeText($offer->fresh(), null, 'telegram');
+        $this->assertSame('Здравствуйте!
+
+Прислать ссылку на страницу клиники?', $text);
+        $this->assertStringNotContainsString('http', $text);
+
+        // Без ролика после ответа ссылку некому прислать — она остаётся в первом сообщении.
+        config(['outreach.reply_video.enabled' => false]);
+        $this->assertStringContainsString($offer->shortUrl(), $sender->composeText($offer->fresh(), null, 'telegram'));
+    }
+
+    public function test_plain_no_counts_as_refusal_and_cancels_the_video(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        Queue::fake();
+        ['telegram' => $tg] = $this->chainWithTelegramSent();
+
+        app(MessengerEventHandler::class)->handle($this->parserEvent('tg-no-1', 'message.reply', [
+            'message' => ['id' => 'in-tg-no', 'text' => 'Нет, спасибо', 'outgoing' => false],
+            'inReplyTo' => ['clientRef' => 'cr:'.$tg->id],
+        ]));
+
+        Queue::assertNotPushed(SendReplyVideoJob::class);
+        $this->assertDatabaseHas('stop_list_entries', ['channel' => 'telegram', 'reason' => 'unsubscribed']);
     }
 
     public function test_night_reply_waits_for_the_morning_and_stop_cancels_the_video(): void

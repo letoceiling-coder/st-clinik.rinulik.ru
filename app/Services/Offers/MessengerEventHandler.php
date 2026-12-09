@@ -154,7 +154,8 @@ class MessengerEventHandler
     {
         return preg_match('/^\s*(стоп|stop|отписаться|не пишите|не беспокойте|не интересно)\b/iu', $text) === 1
             || preg_match('/^\s*(удалите|удалить|уберите)\b/iu', $text) === 1
-            || preg_match('/удалите\s+(нас|клинику|данные)/iu', $text) === 1;
+            || preg_match('/удалите\s+(нас|клинику|данные)/iu', $text) === 1
+            || preg_match('/^\s*(нет|не надо|не нужно|неинтересно|не актуально|неактуально)(\s*,?\s*спасибо)?[\s.!)]*$/iu', $text) === 1;
     }
 
     /** @param  array<string, mixed>  $data */
