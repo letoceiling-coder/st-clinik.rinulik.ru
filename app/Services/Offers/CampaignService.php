@@ -423,6 +423,7 @@ class CampaignService
             pixelUrl: $withPixel ? $this->pixelUrl($recipient) : null,
             preheader: (string) ($snapshot['email_preheader'] ?? ''),
             stopUrl: $stopUrl,
+            offerUrl: $recipient->offer?->shortUrl() ?: null,
         );
     }
 

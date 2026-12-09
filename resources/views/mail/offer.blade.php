@@ -3,36 +3,68 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
     <title>{{ $subjectLine }}</title>
 </head>
-<body style="margin:0;padding:0;background:#f4f5f7;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px;">
+<body style="margin:0;padding:0;background:#f5f4f0;">
+    @if ($preheader)
+        <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f5f4f0;">{{ $preheader }}</div>
+    @endif
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4f0;padding:24px 12px;">
         <tr>
             <td align="center">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;">
-                    @if ($preheader)
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
                     <tr>
-                        <td style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#ffffff;">
-                            {{ $preheader }}
+                        <td style="padding:0 8px 16px;">
+                            <table role="presentation" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td style="vertical-align:middle;padding-right:10px;"><img src="{{ $logoUrl }}" width="36" height="36" alt="" style="display:block;border:0;border-radius:10px;"></td>
+                                    <td style="vertical-align:middle;font:700 20px/1 Arial,sans-serif;color:#151613;">МирКлиник</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background:#ffffff;border-radius:24px;padding:36px 32px 28px;">
+                            {!! $styledBody !!}
+                        </td>
+                    </tr>
+                    @if ($offerUrl)
+                    <tr>
+                        <td style="padding-top:16px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#171816;border-radius:24px;">
+                                <tr>
+                                    <td style="padding:28px 32px 8px;font:700 18px/1.3 Arial,sans-serif;color:#f5f4f0;">Как это работает — за минуту</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:8px 32px 0;font:400 14px/1.5 Arial,sans-serif;color:#c9cac4;">Короткое видео: как пациенты находят клинику, записываются онлайн и как к вам приходят заявки.</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:16px 32px 0;">
+                                        <a href="{{ $offerUrl }}" style="display:block;text-decoration:none;"><img src="{{ $posterUrl }}" width="536" alt="Смотреть видео" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:16px;"></a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:20px 32px 28px;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#caf65a;">
+                                            <a href="{{ $offerUrl }}" style="display:inline-block;padding:14px 28px;font:600 15px/1.2 Arial,sans-serif;color:#151613;text-decoration:none;border-radius:999px;">▶ Смотреть видео</a>
+                                        </td></tr></table>
+                                    </td>
+                                </tr>
+                            </table>
                         </td>
                     </tr>
                     @endif
                     <tr>
-                        <td style="padding:32px 32px 8px;font:700 18px/1.3 Arial,sans-serif;color:#1d1f24;">{{ config('app.name') }}</td>
-                    </tr>
-                    <tr>
-                        <td style="padding:8px 32px 32px;font:400 15px/1.6 Arial,sans-serif;color:#1d1f24;">
-                            {!! $bodyHtml !!}
+                        <td style="padding:20px 8px 0;font:400 12px/1.6 Arial,sans-serif;color:#5f615a;">
+                            Вы получили это письмо как представитель клиники: контакты взяты из открытых источников.
+                            <a href="{{ $unsubscribeUrl }}" style="color:#5f615a;">Отписаться от писем</a>.
+                            @if ($stopUrl)
+                                <a href="{{ $stopUrl }}" style="color:#5f615a;">Убрать страницу клиники из каталога</a>.
+                            @endif
                         </td>
                     </tr>
                 </table>
-                <p style="max-width:600px;margin:16px auto 0;font:400 12px/1.5 Arial,sans-serif;color:#6b7280;">
-                    Вы получили это письмо как представитель клиники.
-                    <a href="{{ $unsubscribeUrl }}" style="color:#6b7280;">Отписаться от предложений</a>.
-                    @if ($stopUrl)
-                        <a href="{{ $stopUrl }}" style="color:#6b7280;">Отказ и удаление из каталога</a>.
-                    @endif
-                </p>
                 @if ($pixelUrl)
                     <img src="{{ $pixelUrl }}" width="1" height="1" alt="" style="display:block;border:0;">
                 @endif

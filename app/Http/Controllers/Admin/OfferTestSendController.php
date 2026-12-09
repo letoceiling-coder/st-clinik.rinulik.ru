@@ -140,6 +140,7 @@ class OfferTestSendController extends AdminController
                 pixelUrl: null,
                 preheader: (string) ($snapshot['email_preheader'] ?? ''),
                 stopUrl: route('offer.stop', ['code' => $offer->short_code]),
+                offerUrl: $offer->shortUrl() ?: null,
             );
             $wait = $guard->wait('send', 'email');
             if ($wait > 0) {
