@@ -71,7 +71,7 @@ const FIELDS: { key: Field; label: string; rows?: number; hint?: string }[] = [
         key: 'messenger_text',
         label: 'Общий текст мессенджеров',
         rows: 5,
-        hint: 'Для Telegram, WhatsApp, MAX и VK, если у канала нет своего текста ниже. Строка «СТОП» со ссылкой отказа добавится автоматически.',
+        hint: 'Для Telegram, WhatsApp, MAX и VK, если у канала нет своего текста ниже. Строка «Убрать страницу клиники из каталога» со ссылкой добавится автоматически.',
     },
     { key: 'call_script', label: 'Скрипт звонка (необязательно)', rows: 5 },
 ];

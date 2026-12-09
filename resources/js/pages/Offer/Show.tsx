@@ -69,7 +69,7 @@ export default function OfferShow({
                     <div className="offer-hero__actions">
                         {claim_url ? (
                             <AnchorButton href={claim_url} size="lg">
-                                {trial.enabled ? `Попробовать бесплатно ${trial.days} дней` : 'Подключить клинику'}
+                                Подключить клинику бесплатно
                             </AnchorButton>
                         ) : (
                             <AnchorButton href="#connect" size="lg">
@@ -165,7 +165,7 @@ export default function OfferShow({
                     <h2 className="offer-section-title">Тарифы</h2>
                     {trial.enabled ? (
                         <p className="text-sm">
-                            <b>Первые {trial.days} дней — бесплатно</b> с полным набором возможностей, без привязки карты.
+                            <b>Размещение в каталоге бесплатное.</b> Расширенный тариф — первые {trial.days} дней в подарок, без привязки карты.
                         </p>
                     ) : null}
                     <div className="offer-tariffs">

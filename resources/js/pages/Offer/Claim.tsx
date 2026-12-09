@@ -59,7 +59,7 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                     <div className="claim-trial">
                         <Icon name="sparkle" size={20} />
                         <span>
-                            <b>{trial.days} дней бесплатно</b> — {published ? 'пробный период начнётся сразу после подключения.' : 'пробный период начнётся после проверки карточки модератором.'} Без привязки карты.
+                            <b>Размещение бесплатное.</b> Расширенный тариф — {trial.days} дней в подарок, {published ? 'включится сразу после подключения.' : 'включится после проверки карточки модератором.'} Без привязки карты.
                         </span>
                     </div>
                 ) : trial.reason ? (
@@ -130,7 +130,7 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                                 label={published ? 'Согласен(на), что изменения карточки публикуются после проверки модератором' : 'Согласен(на) на публикацию карточки клиники в каталоге после проверки модератором'}
                             />
                             <Button type="submit" block size="lg" loading={form.processing} disabled={needsCode && form.data.code.length < 6}>
-                                {trial.enabled ? `Подключить и начать ${trial.days} дней бесплатно` : 'Подключить клинику'}
+                                Подключить клинику бесплатно
                             </Button>
                         </form>
                     </Step>
