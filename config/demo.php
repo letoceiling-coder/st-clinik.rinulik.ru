@@ -16,7 +16,7 @@ return [
 
     'personas' => [
         'cabinet' => [
-            'email' => env('DEMO_CABINET_EMAIL', 'dsc-24@yandex.ru'),
+            'email' => env('DEMO_CABINET_EMAIL', ''),
             'redirect' => 'cabinet.dashboard',
             'label' => 'Демо кабинета клиники',
         ],
