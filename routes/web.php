@@ -29,6 +29,7 @@ use App\Http\Controllers\DemoAccessController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LoginHelpController;
 use App\Http\Controllers\Max\MaxMiniAppController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PageController;
@@ -123,6 +124,8 @@ Route::middleware('throttle:60,1')->group(function () {
 // --- Действия посетителей ----------------------------------------------
 Route::get('/privacy-request', [PrivacyRequestController::class, 'show'])->name('privacy-request.show');
 Route::post('/privacy-request', [PrivacyRequestController::class, 'store'])->middleware('throttle:leads')->name('privacy-request.store');
+Route::get('/login-help', [LoginHelpController::class, 'show'])->name('login-help.show');
+Route::post('/login-help', [LoginHelpController::class, 'store'])->middleware('throttle:leads')->name('login-help.store');
 Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:leads')->name('leads.store');
 Route::post('/api/v1/assistant/message', [ApiAssistantController::class, 'message'])->middleware('throttle:assistant')->name('api.v1.assistant.message');
 Route::post('/api/v1/assistant/message/stream', [ApiAssistantController::class, 'stream'])->middleware('throttle:assistant')->name('api.v1.assistant.message.stream');
@@ -350,6 +353,9 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
         Route::get('/users', [Admin\UserController::class, 'index'])->name('users');
         Route::get('/users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
         Route::put('/users/{user}', [Admin\UserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/recovery-link', [Admin\UserController::class, 'sendRecoveryLink'])->middleware('throttle:password-reset')->name('users.recovery-link');
+        Route::get('/login-help', [Admin\LoginHelpController::class, 'index'])->name('login-help');
+        Route::post('/login-help/{loginHelpRequest}/resolve', [Admin\LoginHelpController::class, 'resolve'])->name('login-help.resolve')->whereNumber('loginHelpRequest');
         Route::get('/privacy-requests', [Admin\PrivacyRequestController::class, 'index'])->name('privacy-requests');
         Route::post('/privacy-requests/{privacyRequest}/resolve', [Admin\PrivacyRequestController::class, 'resolve'])->name('privacy-requests.resolve')->whereNumber('privacyRequest');
     });

@@ -43,6 +43,7 @@ const ALL: (NavItem & { perm: string })[] = [
     { href: '/admin/dictionaries/pages', label: 'CMS-страницы', icon: 'file', group: 'Контент и SEO', perm: 'admin.cms' },
     { href: '/admin/dictionaries/seo', label: 'SEO-шаблоны', icon: 'globe', group: 'Контент и SEO', perm: 'admin.seo' },
     { href: '/admin/users', label: 'Пользователи', icon: 'users', group: 'Система', perm: 'admin.users' },
+    { href: '/admin/login-help', label: 'Не получается войти', icon: 'user', group: 'Система', perm: 'admin.users' },
     { href: '/admin/privacy-requests', label: 'Обращения о ПДн', icon: 'file', group: 'Система', perm: 'admin.users' },
     { href: '/admin/roles', label: 'Роли и права', icon: 'lock', group: 'Система', perm: 'admin.roles' },
     { href: '/admin/audit', label: 'Журнал аудита', icon: 'list', group: 'Система', perm: 'admin.audit' },

@@ -8,6 +8,8 @@ use App\Models\Review;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\Auth\RecoveryContacts;
+use App\Services\Auth\RecoveryLinkSender;
 use App\Support\AuditActions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,6 +79,10 @@ class UserController extends AdminController
                 ->map(fn (Role $r) => ['slug' => $r->slug, 'name' => $r->name])
                 ->values(),
             'canEdit' => request()->user()->canGrant($user->permissions()) && request()->user()->id !== $user->id,
+            // Куда можно отправить ссылку восстановления пароля: только подтверждённые контакты. Сам пароль сотрудник не видит.
+            'recoveryContacts' => request()->user()->canGrant($user->permissions()) && request()->user()->id !== $user->id
+                ? array_map(fn (array $c) => ['key' => $c['key'], 'label' => $c['label']], app(RecoveryContacts::class)->forUser($user))
+                : [],
         ]);
     }
 
@@ -100,5 +106,22 @@ class UserController extends AdminController
         Audit::log('user.updated', $user, $data);
 
         return back()->with('success', 'Пользователь обновлён.');
+    }
+
+    public function sendRecoveryLink(Request $request, User $user, RecoveryContacts $contacts, RecoveryLinkSender $sender): RedirectResponse
+    {
+        abort_if($user->id === $request->user()->id, 422);
+        abort_unless($request->user()->canGrant($user->permissions()), 403);
+        $key = (string) $request->validate(['contact' => 'required|string|max:200'])['contact'];
+
+        $contact = $contacts->find($user, $key);
+        if ($contact === null) {
+            throw ValidationException::withMessages(['contact' => 'Этот контакт не подтверждён для пользователя.']);
+        }
+        if (! $sender->send($user, $contact, 'admin:'.$request->user()->id)) {
+            throw ValidationException::withMessages(['contact' => 'Не удалось отправить ссылку в этот канал. Попробуйте другой.']);
+        }
+
+        return back()->with('success', 'Ссылка для восстановления отправлена: '.$contact['label'].'.');
     }
 }

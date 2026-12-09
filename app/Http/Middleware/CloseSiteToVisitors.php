@@ -22,6 +22,7 @@ class CloseSiteToVisitors
         'login',
         'logout',
         'forgot-password',
+        'login-help',
         'password/*',
         'admin',
         'admin/*',

@@ -24,6 +24,10 @@ export default function Login() {
             <TextField label="Пароль" type="password" autoComplete="current-password" required value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} error={form.errors.password} />
             <Check label="Запомнить меня" checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />
             <p className="text-sm text-right">
+                <Link href="/login-help" className="link">
+                    Не получается войти?
+                </Link>
+                {' · '}
                 <Link href="/forgot-password" className="link">
                     Забыли пароль?
                 </Link>

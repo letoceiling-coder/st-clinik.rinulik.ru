@@ -11,6 +11,7 @@ export default function UserShow({
     audit,
     roles,
     canEdit,
+    recoveryContacts = [],
 }: {
     user: { id: number; name: string; email: string; phone: string | null; role: string; status: string; created_at: string | null; last_login_at: string | null };
     stats: { reviews: number; appointments: number };
@@ -19,8 +20,10 @@ export default function UserShow({
     audit: { action: string; at: string | null }[];
     roles: { slug: string; name: string }[];
     canEdit: boolean;
+    recoveryContacts?: { key: string; label: string }[];
 }) {
     const form = useForm({ role: user.role, status: user.status });
+    const recovery = useForm({ contact: recoveryContacts[0]?.key ?? '' });
 
     return (
         <div className="stack-lg">
@@ -68,6 +71,34 @@ export default function UserShow({
                     </Button>
                 ) : null}
             </form>
+            {canEdit ? (
+                <form
+                    className="card stack"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        recovery.post(`/admin/users/${user.id}/recovery-link`, { preserveScroll: true });
+                    }}
+                >
+                    <h2 className="card-title">Восстановление входа</h2>
+                    {recoveryContacts.length === 0 ? (
+                        <p className="text-sm text-muted">Подтверждённых контактов нет: нет настоящего e-mail и переписки с клиникой. Свяжитесь с пользователем и попросите войти через привязанную соцсеть.</p>
+                    ) : (
+                        <>
+                            <p className="text-sm text-muted">Одноразовая ссылка на 60 минут уйдёт только в подтверждённый канал. Пароль задаёт сам пользователь.</p>
+                            <SelectField label="Куда отправить" value={recovery.data.contact} onChange={(e) => recovery.setData('contact', e.target.value)} error={recovery.errors.contact}>
+                                {recoveryContacts.map((c) => (
+                                    <option key={c.key} value={c.key}>
+                                        {c.label}
+                                    </option>
+                                ))}
+                            </SelectField>
+                            <Button type="submit" variant="secondary" loading={recovery.processing}>
+                                Отправить ссылку для восстановления
+                            </Button>
+                        </>
+                    )}
+                </form>
+            ) : null}
             <section className="card stack">
                 <h2 className="card-title">Последние отзывы</h2>
                 {reviews.map((r) => (

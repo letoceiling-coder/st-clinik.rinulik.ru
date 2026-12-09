@@ -3,12 +3,19 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordChangedMail;
+use App\Services\Audit;
+use App\Services\Auth\RecoveryContacts;
+use App\Services\Auth\RecoveryLinkSender;
 use App\Services\Seo;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Inertia\Response;
@@ -22,18 +29,48 @@ class PasswordResetController extends Controller
         return $this->page('Auth/ForgotPassword', [], $this->seo->private('Восстановление пароля'));
     }
 
-    public function sendLink(Request $request): RedirectResponse
+    /**
+     * Ссылка восстановления по e-mail или по номеру телефона. По номеру ссылка уходит в Telegram, WhatsApp или MAX,
+     * только если номер подтверждён перепиской с клиникой владельца. Ответ одинаковый, найден аккаунт или нет.
+     */
+    public function sendLink(Request $request, RecoveryContacts $contacts, RecoveryLinkSender $sender): RedirectResponse
     {
-        $request->validate(['email' => 'required|email'], [
-            'email.required' => 'Введите e-mail.',
-            'email.email' => 'Некорректный e-mail.',
-        ]);
+        $login = trim((string) ($request->input('login') ?? $request->input('email') ?? ''));
+        if ($login === '') {
+            return back()->withErrors(['login' => 'Введите e-mail или телефон.', 'email' => 'Введите e-mail.']);
+        }
 
-        $status = Password::sendResetLink(['email' => strtolower($request->string('email')->toString())]);
+        if (str_contains($login, '@')) {
+            if (filter_var($login, FILTER_VALIDATE_EMAIL) === false) {
+                return back()->withErrors(['login' => 'Некорректный e-mail.', 'email' => 'Некорректный e-mail.']);
+            }
+            $status = Password::sendResetLink(['email' => strtolower($login)]);
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', 'Если аккаунт с таким e-mail существует, мы отправили ссылку для сброса пароля.')
-            : back()->withErrors(['email' => 'Не удалось отправить письмо. Попробуйте позже.']);
+            return in_array($status, [Password::RESET_LINK_SENT, Password::INVALID_USER], true)
+                ? back()->with('success', 'Если аккаунт с таким e-mail существует, мы отправили ссылку для сброса пароля.')
+                : back()->withErrors(['login' => 'Ссылку недавно уже отправляли. Подождите минуту и попробуйте снова.']);
+        }
+
+        $digits = preg_replace('/\D+/', '', $login) ?? '';
+        if (strlen($digits) < 10 || strlen($digits) > 11) {
+            return back()->withErrors(['login' => 'Введите e-mail или телефон в формате +7 900 000-00-00.']);
+        }
+
+        $keys = ['password-recovery:phone:'.substr($digits, -10), 'password-recovery:ip:'.$request->ip()];
+        foreach ($keys as $key) {
+            if (RateLimiter::tooManyAttempts($key, 3)) {
+                return back()->withErrors(['login' => 'Слишком много запросов. Попробуйте через час или напишите в поддержку.']);
+            }
+        }
+        foreach ($keys as $key) {
+            RateLimiter::hit($key, 3600);
+        }
+
+        foreach ($contacts->ownersByPhone($login) as $match) {
+            $sender->send($match['user'], $match['contact'], 'forgot_phone');
+        }
+
+        return back()->with('success', 'Если номер подтверждён в кабинете клиники, мы отправили ссылку в Telegram, WhatsApp или MAX на этот номер. Если к аккаунту привязан VK ID, MAX или Яндекс ID, можно просто войти через них.');
     }
 
     public function resetForm(Request $request, string $token): Response
@@ -68,6 +105,15 @@ class PasswordResetController extends Controller
                 ])->save();
 
                 event(new PasswordReset($user));
+                Audit::log('auth.password_reset', $user);
+
+                if (! $user->usesPlaceholderEmail()) {
+                    try {
+                        Mail::to($user->email)->send(new PasswordChangedMail(route('login'), route('login-help.show')));
+                    } catch (\Throwable $e) {
+                        Log::warning('password changed mail failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+                    }
+                }
             },
         );
 
