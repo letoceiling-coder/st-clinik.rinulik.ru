@@ -81,6 +81,12 @@ return [
     'opt_out_line' => 'Если неактуально — просто оставьте это сообщение без ответа. Убрать страницу клиники из каталога: {stop_link}',
     'deletion_grace_days' => 3,
     'recheck_days' => 30,
+    // Фоновая проверка всех мобильных номеров клиник: каждый канал идёт своим темпом, только в эти часы (МСК).
+    'presence_sweep' => [
+        'enabled' => (bool) env('OUTREACH_PRESENCE_SWEEP', true),
+        'hours' => [9, 21],
+        'channels' => ['max', 'telegram', 'whatsapp'],
+    ],
     'metric_min' => [
         'views_30d' => 30,
         'city_views_30d' => 200,
@@ -94,10 +100,13 @@ return [
             'whatsapp' => ['min_interval' => 30, 'daily' => 30],
             'email' => ['min_interval' => 0, 'daily' => 300],
         ],
+        // Проверка «есть ли номер в мессенджере». Пауза случайная, от min_interval до max_interval секунд.
+        // MAX: 30–40 с. Telegram ограничивает поиск по номерам (FLOOD_WAIT) — темп осторожный, дневной потолок.
+        // WhatsApp: явного лимита нет, но массовые проверки — повод для бана профиля.
         'phone_check' => [
-            'telegram' => ['min_interval' => 10, 'daily' => 100],
-            'max' => ['min_interval' => 5, 'daily' => 200],
-            'whatsapp' => ['min_interval' => 10, 'daily' => 200],
+            'telegram' => ['min_interval' => 25, 'max_interval' => 40, 'daily' => 250],
+            'max' => ['min_interval' => 30, 'max_interval' => 40, 'daily' => 1500],
+            'whatsapp' => ['min_interval' => 12, 'max_interval' => 20, 'daily' => 1500],
         ],
     ],
 ];

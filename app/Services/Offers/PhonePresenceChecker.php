@@ -9,6 +9,8 @@ use App\Services\Parser\ParserMessengerClient;
 use App\Services\Parser\ParserMessengerException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class PhonePresenceChecker
 {
@@ -85,6 +87,75 @@ class PhonePresenceChecker
         }
 
         return ['rows' => $rows, 'pause' => $pause, 'wait' => $pauseSeconds];
+    }
+
+    /**
+     * Проверка одного мобильного номера в одном канале для фонового прохода. Тот же номер у другой клиники
+     * повторно не запрашивается: результат берётся из кэша на срок recheck_days.
+     * При ограничении со стороны мессенджера канал ставится на паузу.
+     *
+     * @return array{status: 'ok'|'cached'|'paused'|'error', exists: bool|null, wait: int, note: string|null}
+     */
+    public function checkPhone(OrganizationContact $contact, string $channel): array
+    {
+        $phone = RussianPhone::normalize((string) $contact->value);
+        if (! $this->isMobile($phone) || $contact->clinic_id === null) {
+            return ['status' => 'error', 'exists' => null, 'wait' => 0, 'note' => 'не мобильный номер'];
+        }
+        $clinic = Clinic::query()->find($contact->clinic_id);
+        if ($clinic === null) {
+            return ['status' => 'error', 'exists' => null, 'wait' => 0, 'note' => 'клиника не найдена'];
+        }
+
+        $cacheKey = "outreach:presence:{$channel}:{$phone}";
+        $known = Cache::get($cacheKey);
+        if (is_bool($known)) {
+            $this->storePresence($contact, $channel, $known);
+            $this->syncChannelContact($clinic, $contact, $channel, $phone, $known);
+
+            return ['status' => 'cached', 'exists' => $known, 'wait' => 0, 'note' => null];
+        }
+
+        if (! $this->channelConnected($channel) || ! $this->client->configured()) {
+            return ['status' => 'paused', 'exists' => null, 'wait' => 600, 'note' => $this->notConnectedNote($channel)];
+        }
+        $wait = $this->guard->wait('phone_check', $channel);
+        if ($wait > 0) {
+            return ['status' => 'paused', 'exists' => null, 'wait' => $wait, 'note' => null];
+        }
+
+        try {
+            $exists = $this->remoteExists($channel, $phone);
+        } catch (ParserMessengerException $e) {
+            $this->guard->hit('phone_check', $channel);
+            if (in_array($e->apiCode, ['FLOOD_WAIT', 'RATE_LIMIT', 'DAILY_LIMIT', 'TOO_MANY_REQUESTS', 'NOT_CONNECTED'], true) || $e->retryAfter !== null) {
+                $seconds = max(900, (int) ($e->retryAfter ?? 0) + 60);
+                $this->guard->blockFor('phone_check', $channel, $seconds);
+
+                return ['status' => 'paused', 'exists' => null, 'wait' => $seconds, 'note' => $e->getMessage()];
+            }
+
+            return ['status' => 'error', 'exists' => null, 'wait' => 0, 'note' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            $this->guard->hit('phone_check', $channel);
+
+            return ['status' => 'error', 'exists' => null, 'wait' => 0, 'note' => $e->getMessage()];
+        }
+
+        $this->guard->hit('phone_check', $channel);
+        Cache::put($cacheKey, $exists, now()->addDays((int) config('outreach.recheck_days', 30)));
+        $this->storePresence($contact, $channel, $exists);
+        $this->syncChannelContact($clinic, $contact, $channel, $phone, $exists);
+
+        return ['status' => 'ok', 'exists' => $exists, 'wait' => 0, 'note' => null];
+    }
+
+    /** Нужна ли номеру проверка в канале: мобильный и давно (или ни разу) не проверялся. */
+    public function needsCheck(OrganizationContact $contact, string $channel): bool
+    {
+        return $contact->type === 'phone'
+            && $this->isMobile((string) $contact->value)
+            && $this->cachedChannel($contact, $channel) === null;
     }
 
     /**
@@ -203,12 +274,29 @@ class PhonePresenceChecker
 
     private function storePresence(OrganizationContact $contact, string $channel, bool $exists): void
     {
-        $presence = (array) ($contact->presence ?? []);
-        $presence[$channel] = [
-            'exists' => $exists,
-            'checked_at' => now()->toIso8601String(),
-        ];
-        $contact->forceFill(['presence' => $presence])->save();
+        $this->writePresence($contact, $channel, ['exists' => $exists, 'checked_at' => now()->toIso8601String()]);
+    }
+
+    /** Номер не удалось проверить: отмечаем, чтобы фоновый проход не застревал на нём. */
+    public function markError(OrganizationContact $contact, string $channel, string $note): void
+    {
+        $this->writePresence($contact, $channel, ['exists' => null, 'error' => mb_substr($note, 0, 200), 'checked_at' => now()->toIso8601String()]);
+    }
+
+    /**
+     * Каналы проверяются параллельно разными процессами: перечитываем строку под блокировкой и меняем только свой канал.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function writePresence(OrganizationContact $contact, string $channel, array $row): void
+    {
+        DB::transaction(function () use ($contact, $channel, $row): void {
+            $fresh = OrganizationContact::query()->lockForUpdate()->find($contact->id) ?? $contact;
+            $presence = (array) ($fresh->presence ?? []);
+            $presence[$channel] = $row;
+            $fresh->forceFill(['presence' => $presence])->save();
+            $contact->setRawAttributes($fresh->getAttributes(), true);
+        });
     }
 
     private function syncChannelContact(Clinic $clinic, OrganizationContact $phoneRow, string $channel, string $phone, bool $exists): void

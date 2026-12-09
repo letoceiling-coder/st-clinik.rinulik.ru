@@ -21,6 +21,11 @@ class OutreachRateGuard
             return 0;
         }
 
+        $next = Cache::get($this->nextKey($kind, $channel));
+        if (is_string($next) && Carbon::parse($next)->isFuture()) {
+            return max(1, (int) ceil(now()->diffInSeconds(Carbon::parse($next))));
+        }
+
         $minInterval = (int) ($config['min_interval'] ?? 0);
         $last = Cache::get($this->lastKey($kind, $channel));
         if (is_string($last) && $minInterval > 0) {
@@ -42,6 +47,13 @@ class OutreachRateGuard
     {
         Cache::lock($this->lockKey($kind, $channel), 5)->block(5, function () use ($kind, $channel): void {
             Cache::put($this->lastKey($kind, $channel), now()->toIso8601String(), now()->addDays(2));
+            // Случайная пауза между min_interval и max_interval, чтобы проверки не шли ровным шагом.
+            $config = config("outreach.rate_limits.{$kind}.{$channel}");
+            if (is_array($config) && isset($config['max_interval'])) {
+                $min = (int) ($config['min_interval'] ?? 0);
+                $seconds = random_int($min, max($min, (int) $config['max_interval']));
+                Cache::put($this->nextKey($kind, $channel), now()->addSeconds($seconds)->toIso8601String(), now()->addSeconds($seconds + 120));
+            }
             $key = $this->dailyKey($kind, $channel);
             $ttl = $this->secondsUntilNextMoscowDay() + 120;
             if (! Cache::has($key)) {
@@ -151,6 +163,11 @@ class OutreachRateGuard
     private function lastKey(string $kind, string $channel): string
     {
         return "outreach:rate:{$kind}:{$channel}:last";
+    }
+
+    private function nextKey(string $kind, string $channel): string
+    {
+        return "outreach:rate:{$kind}:{$channel}:next";
     }
 
     private function blockKey(string $kind, string $channel): string
