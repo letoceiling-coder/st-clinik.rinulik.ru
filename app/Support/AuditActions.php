@@ -108,6 +108,7 @@ final class AuditActions
         'offers.presentation_uploaded' => 'Загружена PDF-презентация шаблона КП',
         'offers.presentation_deleted' => 'Удалена PDF-презентация шаблона КП',
         'offers.unsubscribed' => 'Отписка от КП',
+        'outreach.reply_sent' => 'Отправлен ответ клинике в мессенджер',
         'offers.stop_removed' => 'Адрес убран из стоп-листа КП',
         'organization.blocked' => 'Организация заблокирована',
         'organization.unblocked' => 'Организация разблокирована',
