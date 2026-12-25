@@ -2,6 +2,7 @@
 
 namespace App\Services\Offers;
 
+use App\Exceptions\MessengerDeferredException;
 use App\Exceptions\OutreachBlockedException;
 use App\Jobs\SendReplyVideoJob;
 use App\Models\CampaignRecipient;
@@ -59,6 +60,7 @@ class ReplyVideoSender
             'campaign_recipient_id' => $isTest ? null : $recipientId,
             'offer_id' => $offer?->id,
             'clinic_id' => $clinicId,
+            'is_reply' => true,
         ];
         $media = [['type' => 'video', 'url' => url((string) config('outreach.reply_video.path')), 'fileName' => 'mirklinik.mp4']];
 
@@ -68,6 +70,9 @@ class ReplyVideoSender
             Log::info('Ролик после ответа не отправлен: получатель вне списка тестовых', ['clinic_id' => $clinicId, 'channel' => $channel]);
 
             return;
+        } catch (MessengerDeferredException $e) {
+            // Лимит или отключённый аккаунт: ролик повторит джоба, текстом его не подменяем.
+            throw $e;
         } catch (RuntimeException $e) {
             // Мессенджер не принял видео: отправляем текст со ссылкой на страницу, где ролик есть.
             if ($offer === null) {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Offers;
 
+use App\Exceptions\MessengerDeferredException;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
@@ -20,6 +21,11 @@ use RuntimeException;
 class MessengerOfferSender
 {
     private const OK_STATUSES = ['authorized', 'connected', 'online'];
+
+    private const DISCONNECTED_CODES = ['NOT_CONNECTED', 'DISCONNECTED', 'LOGGED_OUT'];
+
+    /** Через сколько секунд повторить, если аккаунт канала отключён. */
+    private const RECONNECT_DELAY = 600;
 
     public function __construct(
         private readonly ParserMessengerClient $client,
@@ -104,16 +110,17 @@ class MessengerOfferSender
     }
 
     /**
-     * @param  array{campaign_recipient_id?: int, offer_id?: int, clinic_id?: int, outreach_message_id?: int, account_id?: string|null, presentation_skipped?: string|null, attach_presentation?: bool, offer?: Offer}  $context
+     * @param  array{campaign_recipient_id?: int, offer_id?: int, clinic_id?: int, outreach_message_id?: int, account_id?: string|null, is_reply?: bool, presentation_skipped?: string|null, attach_presentation?: bool, offer?: Offer}  $context
      * @param  list<array{type: string, url: string, fileName: string}>  $media
      */
     public function sendRaw(string $channel, string $to, string $text, string $clientRef, ?User $by, array $context = [], array $media = []): OutreachMessage
     {
-        $meta = $this->channelMeta($channel) ?? throw new RuntimeException('Канал мессенджера недоступен.');
+        $meta = $this->channelMeta($channel)
+            ?? throw new MessengerDeferredException('Канал мессенджера недоступен.', self::RECONNECT_DELAY);
 
-        $wait = $this->rateGuard->wait('send', $channel);
+        $wait = $this->rateGuard->wait('send', $channel, (bool) ($context['is_reply'] ?? false));
         if ($wait > 0) {
-            throw new RuntimeException($this->limitMessage($channel, $wait));
+            throw new MessengerDeferredException($this->limitMessage($channel, $wait), $wait);
         }
 
         if ($media === [] && isset($context['offer']) && $context['offer'] instanceof Offer) {
@@ -134,10 +141,7 @@ class MessengerOfferSender
                 default => throw new RuntimeException('Неизвестный канал.'),
             };
         } catch (ParserMessengerException $e) {
-            if ($e->retryAfter !== null && $e->retryAfter > 0) {
-                $this->rateGuard->blockFor('send', $channel, $e->retryAfter);
-            }
-            throw new RuntimeException($e->getMessage(), 0, $e);
+            throw $this->classifyParserError($channel, $e);
         } catch (ConnectionException $e) {
             throw new RuntimeException('Парсер недоступен, попробуйте позже.', 0, $e);
         }
@@ -187,6 +191,28 @@ class MessengerOfferSender
         }
 
         return OutreachMessage::query()->create($attributes);
+    }
+
+    /** Лимит и отключённый аккаунт откладывают отправку, остальные ошибки относятся к получателю. */
+    private function classifyParserError(string $channel, ParserMessengerException $e): RuntimeException
+    {
+        $retryAfter = (int) ($e->retryAfter ?? 0);
+        // Суточный лимит аккаунта парсер может вернуть без retryAfter, только текстом «30 из 30 за сутки».
+        if ($retryAfter <= 0 && ($e->apiCode === 'DAILY_LIMIT' || preg_match('/\d+\s+из\s+\d+\s+за\s+сутки/u', $e->getMessage()) === 1)) {
+            $retryAfter = $this->rateGuard->secondsUntilNextMoscowDay();
+        }
+        if ($retryAfter > 0) {
+            $this->rateGuard->blockFor('send', $channel, $retryAfter);
+
+            return new MessengerDeferredException($e->getMessage(), $retryAfter, $e);
+        }
+        if (in_array($e->apiCode, self::DISCONNECTED_CODES, true)) {
+            Cache::forget("parser:messenger:available:{$channel}");
+
+            return new MessengerDeferredException($e->getMessage(), self::RECONNECT_DELAY, $e);
+        }
+
+        return new RuntimeException($e->getMessage(), 0, $e);
     }
 
     /** @return array{profileId: string|null}|null */

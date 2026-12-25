@@ -9,7 +9,7 @@ class OutreachRateGuard
 {
     private const TIMEZONE = 'Europe/Moscow';
 
-    public function wait(string $kind, string $channel): int
+    public function wait(string $kind, string $channel, bool $isReply = false): int
     {
         $blocked = $this->blockedWait($kind, $channel);
         if ($blocked > 0) {
@@ -36,6 +36,9 @@ class OutreachRateGuard
         }
 
         $daily = $this->effectiveDaily($kind, $channel, $config);
+        if ($daily > 0 && $isReply) {
+            $daily += (int) ($config['reply_reserve'] ?? 0);
+        }
         if ($daily > 0 && $this->usedToday($kind, $channel) >= $daily) {
             return $this->secondsUntilNextMoscowDay();
         }
@@ -146,7 +149,7 @@ class OutreachRateGuard
         return 0;
     }
 
-    private function secondsUntilNextMoscowDay(): int
+    public function secondsUntilNextMoscowDay(): int
     {
         $next = now(self::TIMEZONE)->addDay()->startOfDay();
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Offers;
 
+use App\Exceptions\MessengerDeferredException;
 use App\Exceptions\OutreachBlockedException;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
@@ -15,6 +16,8 @@ use RuntimeException;
 class OutreachChainRunner
 {
     private const SPACING_CACHE_KEY = 'outreach:chain:next_send_at';
+
+    private const LONG_WAIT_SECONDS = 900;
 
     public function __construct(
         private readonly CampaignService $campaigns,
@@ -61,8 +64,13 @@ class OutreachChainRunner
         $windowBlock = true;
         $limitsBlock = true;
         $gateBlock = true;
+        $deferred = [];
 
         foreach ($candidates as $recipient) {
+            if (isset($deferred[$recipient->channel])) {
+                continue;
+            }
+
             $clinic = $recipient->clinic;
             if ($clinic === null) {
                 continue;
@@ -83,6 +91,12 @@ class OutreachChainRunner
 
             $wait = $this->rateGuard->wait('send', $recipient->channel);
             if ($wait > 0) {
+                // Долгое ожидание (суточный лимит): убираем канал из начала выборки, чтобы не задерживать другие.
+                if ($wait > self::LONG_WAIT_SECONDS) {
+                    $this->postponeChannel($recipient->channel, now()->addSeconds($wait));
+                    $deferred[$recipient->channel] = true;
+                }
+
                 continue;
             }
             $limitsBlock = false;
@@ -94,7 +108,12 @@ class OutreachChainRunner
                 continue;
             }
 
-            return $this->sendMessengerStep($recipient, $sent);
+            try {
+                return $this->sendMessengerStep($recipient, $sent);
+            } catch (MessengerDeferredException $e) {
+                $this->deferChannel($recipient, $e);
+                $deferred[$recipient->channel] = true;
+            }
         }
 
         $this->completeFinishedCampaigns();
@@ -179,6 +198,8 @@ class OutreachChainRunner
             $this->completeFinishedCampaigns();
 
             return ['sent' => $alreadySent + 1, 'reason' => null];
+        } catch (MessengerDeferredException $e) {
+            throw $e;
         } catch (OutreachBlockedException $e) {
             $recipient->update([
                 'status' => 'skipped',
@@ -216,6 +237,31 @@ class OutreachChainRunner
         }
     }
 
+    /**
+     * Откладывает всю очередь канала, не тратя попытки: иначе она расходуется впустую
+     * и занимает начало выборки, задерживая другие каналы.
+     */
+    private function deferChannel(CampaignRecipient $recipient, MessengerDeferredException $e): void
+    {
+        $recipient->update(['error' => mb_substr($e->getMessage(), 0, 250)]);
+        $this->postponeChannel($recipient->channel, now()->addSeconds($e->retryAfter));
+
+        // Запрос к парсеру был — выдерживаем обычную паузу между сообщениями.
+        if ($e->getPrevious() !== null) {
+            $this->setSpacing();
+        }
+    }
+
+    private function postponeChannel(string $channel, Carbon $until): void
+    {
+        CampaignRecipient::query()
+            ->whereHas('campaign', fn ($q) => $q->where('status', 'running')->where('strategy', 'chain'))
+            ->where('channel', $channel)
+            ->where('status', 'queued')
+            ->where(fn ($q) => $q->whereNull('available_at')->orWhere('available_at', '<', $until))
+            ->update(['available_at' => $until]);
+    }
+
     private function messengerAttemptedNetwork(\Throwable $e): bool
     {
         if ($e->getPrevious() instanceof ConnectionException) {
@@ -226,10 +272,7 @@ class OutreachChainRunner
             if (str_contains($msg, 'Парсер недоступен') || str_contains($msg, 'NOT_ON_WHATSAPP')) {
                 return true;
             }
-            if (str_contains($msg, 'Лимит') && str_contains($msg, 'следующая отправка')) {
-                return false;
-            }
-            if ($msg === 'Канал мессенджера недоступен.' || $msg === 'КП не найдено.') {
+            if ($msg === 'КП не найдено.') {
                 return false;
             }
 

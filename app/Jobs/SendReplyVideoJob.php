@@ -2,15 +2,18 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\MessengerDeferredException;
 use App\Services\Offers\ReplyVideoSender;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Carbon;
 
 class SendReplyVideoJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    /** Ожидание лимита не расходует попытки (см. retryUntil), настоящих ошибок допускается три. */
+    public int $maxExceptions = 3;
 
     /** @var list<int> */
     public array $backoff = [120, 600];
@@ -26,8 +29,17 @@ class SendReplyVideoJob implements ShouldQueue
         $this->afterCommit();
     }
 
+    public function retryUntil(): Carbon
+    {
+        return now()->addDays(3);
+    }
+
     public function handle(ReplyVideoSender $sender): void
     {
-        $sender->send($this->clinicId, $this->offerId, $this->channel, $this->to, $this->recipientId, $this->isTest);
+        try {
+            $sender->send($this->clinicId, $this->offerId, $this->channel, $this->to, $this->recipientId, $this->isTest);
+        } catch (MessengerDeferredException $e) {
+            $this->release($e->retryAfter + random_int(5, 60));
+        }
     }
 }

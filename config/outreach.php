@@ -97,7 +97,9 @@ return [
             'telegram' => ['min_interval' => 30, 'daily' => 40],
             'max' => ['min_interval' => 30, 'daily' => 30],
             'vk' => ['min_interval' => 45, 'daily' => 20],
-            'whatsapp' => ['min_interval' => 30, 'daily' => 30],
+            // WhatsApp выкидывает из сессии при частой отправке: пауза случайная, потолок ниже лимита парсера (30).
+            // reply_reserve — сверх daily только для ответов клиникам, рассылка этот запас не расходует.
+            'whatsapp' => ['min_interval' => 240, 'max_interval' => 600, 'daily' => 15, 'reply_reserve' => 10],
             'email' => ['min_interval' => 0, 'daily' => 300],
         ],
         // Проверка «есть ли номер в мессенджере». Пауза случайная, от min_interval до max_interval секунд.
@@ -106,7 +108,7 @@ return [
         'phone_check' => [
             'telegram' => ['min_interval' => 25, 'max_interval' => 40, 'daily' => 250],
             'max' => ['min_interval' => 30, 'max_interval' => 40, 'daily' => 1500],
-            'whatsapp' => ['min_interval' => 12, 'max_interval' => 20, 'daily' => 1500],
+            'whatsapp' => ['min_interval' => 60, 'max_interval' => 120, 'daily' => 200],
         ],
     ],
 ];
