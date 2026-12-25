@@ -45,6 +45,7 @@ class CampaignRecipient extends Model
     protected function casts(): array
     {
         return [
+            'assistant_paused_at' => 'datetime',
             'sent_at' => 'datetime',
             'delivered_at' => 'datetime',
             'opened_at' => 'datetime',

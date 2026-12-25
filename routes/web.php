@@ -584,6 +584,7 @@ Route::middleware(['auth', 'verified', 'perm:offers.manage'])->prefix('crm')->na
     Route::get('/', [Admin\CrmController::class, 'index'])->name('index');
     Route::get('/dialogs', [Admin\ReplyDraftController::class, 'index'])->name('dialogs');
     Route::put('/dialogs/settings', [Admin\ReplyDraftController::class, 'settings'])->name('dialogs.settings');
+    Route::post('/dialogs/take-over/{recipient}', [Admin\ReplyDraftController::class, 'takeOver'])->name('dialogs.take-over');
     Route::post('/dialogs/{draft}/send', [Admin\ReplyDraftController::class, 'send'])->middleware('throttle:30,1')->name('dialogs.send');
     Route::post('/dialogs/{draft}/regenerate', [Admin\ReplyDraftController::class, 'regenerate'])->middleware('throttle:10,1')->name('dialogs.regenerate');
     Route::post('/dialogs/{draft}/dismiss', [Admin\ReplyDraftController::class, 'dismiss'])->name('dialogs.dismiss');

@@ -2,7 +2,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { PageHead, Panel, Table } from '@/components/Dash';
 import { Button, LinkButton } from '@/components/ui/Button';
-import { Switch, TextArea } from '@/components/ui/Fields';
+import { Switch, TextArea, TextField } from '@/components/ui/Fields';
 import { Alert, Badge } from '@/components/ui/Misc';
 import type { SharedProps } from '@/lib/types';
 
@@ -13,6 +13,8 @@ interface Dialog {
     channel: string;
     draft: string;
     needs_human: boolean;
+    recipient_id: number;
+    taken: boolean;
     reason: string | null;
     messages: { id: number; incoming: boolean; text: string; at: string | null }[];
 }
@@ -20,13 +22,16 @@ interface Dialog {
 interface Props {
     channels: { label: string; connected: boolean; used_today: number; daily: number; queued: number }[];
     total: number;
-    assistant: { enabled: boolean; knowledge: string };
+    assistant: { enabled: boolean; auto: boolean; model: string; knowledge: string };
+    journal: { id: number; recipient_id: number; clinic: string; text: string; at: string | null; taken: boolean }[];
     dialogs: Dialog[];
 }
 
-export default function CrmDialogs({ channels, total, assistant, dialogs }: Props) {
+const takeOver = (recipientId: number) => router.post(`/crm/dialogs/take-over/${recipientId}`, {}, { preserveScroll: true });
+
+export default function CrmDialogs({ channels, total, assistant, dialogs, journal }: Props) {
     const flash = (usePage<SharedProps>().props.flash ?? {}) as { success?: string; warning?: string };
-    const settings = useForm({ enabled: assistant.enabled, knowledge: assistant.knowledge });
+    const settings = useForm({ enabled: assistant.enabled, auto: assistant.auto, model: assistant.model, knowledge: assistant.knowledge });
 
     const save = (e: FormEvent) => {
         e.preventDefault();
@@ -70,9 +75,37 @@ export default function CrmDialogs({ channels, total, assistant, dialogs }: Prop
                 <DialogCard key={`${d.id}:${d.draft}`} dialog={d} />
             ))}
 
+            <Panel title="Автоответы ассистента">
+                {journal.length === 0 ? <p className="text-muted">Ассистент ещё ничего не отправлял сам.</p> : null}
+                {journal.map((m) => (
+                    <div key={m.id} className="row row--between row--wrap">
+                        <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                            <strong>{m.clinic}</strong> {m.at}
+                            <br />
+                            {m.text}
+                        </p>
+                        {m.taken ? (
+                            <Badge tone="info">У оператора</Badge>
+                        ) : (
+                            <Button variant="outline" onClick={() => takeOver(m.recipient_id)}>
+                                Забрать диалог
+                            </Button>
+                        )}
+                    </div>
+                ))}
+            </Panel>
+
             <Panel title="База знаний ассистента">
                 <form className="stack" onSubmit={save}>
                     <Switch label="Готовить черновики ответов" checked={settings.data.enabled} onChange={(e) => settings.setData('enabled', e.target.checked)} />
+                    <Switch label="Отвечать самому в Telegram" checked={settings.data.auto} onChange={(e) => settings.setData('auto', e.target.checked)} />
+                    <TextField
+                        label="Модель OpenRouter"
+                        hint="Пусто — модель по умолчанию. Например, anthropic/claude-haiku-5.5."
+                        value={settings.data.model}
+                        error={settings.errors.model}
+                        onChange={(e) => settings.setData('model', e.target.value)}
+                    />
                     <TextArea
                         label="Факты о проекте"
                         hint="Что бесплатно, что платно и сколько стоит, как зарегистрироваться, чего не обещать. Без этого ассистент черновики не пишет."
@@ -134,6 +167,11 @@ function DialogCard({ dialog }: { dialog: Dialog }) {
                 <Button variant="outline" disabled={busy} onClick={() => post('regenerate')}>
                     Новый черновик
                 </Button>
+                {dialog.taken ? null : (
+                    <Button variant="outline" disabled={busy} onClick={() => takeOver(dialog.recipient_id)}>
+                        Забрать диалог
+                    </Button>
+                )}
                 <Button variant="ghost" disabled={busy} onClick={() => post('dismiss')}>
                     Закрыть без ответа
                 </Button>

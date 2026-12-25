@@ -148,9 +148,12 @@ class MessengerEventHandler
         }
 
         $this->notifyManagers($recipient, $channel, $text, 'ответ');
-        $this->replyDrafts->open($recipient, $inbound);
+        $videoSent = $clinic !== null && $this->replyVideo->alreadySent($clinic->id, false, $channel, (string) $recipient->contact);
+        $auto = $this->replyDrafts->answersItself($recipient, $inbound, $videoSent);
+        $this->replyDrafts->open($recipient, $inbound, $auto);
 
-        if ($clinic !== null) {
+        // Когда ассистент отвечает на вопрос сам, ролик вторым сообщением не шлём.
+        if ($clinic !== null && ! $auto) {
             $this->replyVideo->schedule($clinic, $offer, $channel, (string) $recipient->contact, $recipient->id, false);
         }
     }

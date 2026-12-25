@@ -57,7 +57,23 @@ class ReplyDraftController extends AdminController
             ];
         }
 
+        $journal = OutreachMessage::query()
+            ->whereIn('kind', [ReplyDraftService::KIND, ReplyDraftService::HANDOFF_KIND])
+            ->whereNull('sent_by')
+            ->with(['clinic:id,name', 'campaignRecipient:id,assistant_paused_at'])
+            ->latest('id')
+            ->limit(20)
+            ->get();
+
         return $this->render('Admin/Crm/Dialogs', 'Диалоги с клиниками', [
+            'journal' => $journal->map(fn (OutreachMessage $m) => [
+                'id' => $m->id,
+                'recipient_id' => $m->campaign_recipient_id,
+                'clinic' => $m->clinic?->name ?? 'Клиника удалена',
+                'text' => (string) $m->text,
+                'at' => $m->created_at?->format('d.m H:i'),
+                'taken' => $m->campaignRecipient?->assistant_paused_at !== null,
+            ])->values(),
             'channels' => $channels,
             'total' => $total,
             'assistant' => $settings->get(),
@@ -68,6 +84,8 @@ class ReplyDraftController extends AdminController
                 'channel' => self::CHANNELS[$draft->inbound?->channel] ?? (string) $draft->inbound?->channel,
                 'draft' => (string) $draft->draft,
                 'needs_human' => $draft->needs_human,
+                'recipient_id' => $draft->campaign_recipient_id,
+                'taken' => $draft->campaignRecipient->assistant_paused_at !== null,
                 'reason' => $draft->reason,
                 'messages' => $history->get($draft->campaign_recipient_id, collect())
                     ->take(-8)
@@ -87,9 +105,11 @@ class ReplyDraftController extends AdminController
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'knowledge' => ['nullable', 'string', 'max:12000'],
+            'auto' => ['required', 'boolean'],
+            'model' => ['nullable', 'string', 'max:100', 'regex:~^[a-z0-9._:/-]*$~i'],
         ]);
 
-        $settings->save((bool) $data['enabled'], (string) ($data['knowledge'] ?? ''));
+        $settings->save((bool) $data['enabled'], (string) ($data['knowledge'] ?? ''), (bool) $data['auto'], (string) ($data['model'] ?? ''));
 
         return back()->with('success', 'Настройки ассистента сохранены.');
     }
@@ -111,6 +131,13 @@ class ReplyDraftController extends AdminController
         GenerateReplyDraftJob::dispatch($draft->id);
 
         return back()->with('success', 'Готовим новый черновик, обновите страницу через минуту.');
+    }
+
+    public function takeOver(CampaignRecipient $recipient, ReplyDraftService $drafts): RedirectResponse
+    {
+        $drafts->takeOver($recipient->id);
+
+        return back()->with('success', 'Диалог у оператора, ассистент в нём больше не отвечает.');
     }
 
     public function dismiss(OutreachReplyDraft $draft): RedirectResponse

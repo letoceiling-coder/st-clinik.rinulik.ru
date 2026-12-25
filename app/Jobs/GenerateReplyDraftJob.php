@@ -16,7 +16,7 @@ class GenerateReplyDraftJob implements ShouldQueue
     /** Дольше таймаута запроса к модели, чтобы задача не оборвалась раньше него. */
     public int $timeout = 150;
 
-    public function __construct(public int $draftId)
+    public function __construct(public int $draftId, public bool $auto = false)
     {
         $this->afterCommit();
     }
@@ -28,6 +28,6 @@ class GenerateReplyDraftJob implements ShouldQueue
             return;
         }
 
-        $drafts->generate($draft);
+        $drafts->generate($draft, $this->auto);
     }
 }

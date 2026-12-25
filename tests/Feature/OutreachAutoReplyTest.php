@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\SendReplyVideoJob;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
+use App\Models\City;
+use App\Models\Clinic;
+use App\Models\OfferTemplate;
+use App\Models\OrganizationContact;
+use App\Models\OutreachMessage;
+use App\Models\OutreachReplyDraft;
+use App\Models\ParsedOrganization;
+use App\Models\ParserEvent;
+use App\Models\User;
+use App\Services\Offers\CampaignService;
+use App\Services\Offers\MessengerEventHandler;
+use App\Services\Offers\ReplyAssistantSettings;
+use App\Services\Offers\ReplyDraftService;
+use App\Services\Parser\ParsedOrganizationImporter;
+use Database\Seeders\FoundationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\SetsOutreachGateLive;
+use Tests\TestCase;
+
+class OutreachAutoReplyTest extends TestCase
+{
+    use RefreshDatabase;
+    use SetsOutreachGateLive;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(FoundationSeeder::class);
+        config([
+            'services.parser_ai.base_url' => 'https://parser.test',
+            'services.parser_ai.api_key' => 'pai_test',
+            'services.openrouter.api_key' => 'or_test',
+            'services.openrouter.base_url' => 'https://openrouter.test/api/v1',
+            'outreach.reply_video.enabled' => false,
+            'outreach.rate_limits.send.telegram' => ['min_interval' => 0, 'daily' => 40],
+        ]);
+        Cache::flush();
+        $this->setOutreachGateLive();
+        Carbon::setTestNow(Carbon::parse('2026-10-26 12:00', 'Europe/Moscow'));
+        app(ReplyAssistantSettings::class)->save(true, 'Базовый тариф бесплатный.', true);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_typical_question_is_answered_in_telegram(): void
+    {
+        $this->fakeServices('Базовый тариф бесплатный.');
+
+        $this->inbound($this->recipient(), 'Это бесплатно?');
+
+        $draft = OutreachReplyDraft::query()->sole();
+        $this->assertSame(OutreachReplyDraft::SENT, $draft->status);
+        $this->assertNull($draft->sent_by);
+        $this->assertStringStartsWith('Я виртуальный помощник', (string) $this->outgoing()->sole()->text);
+    }
+
+    public function test_unknown_question_is_handed_to_operator_once(): void
+    {
+        $this->fakeServices('НУЖЕН_ЧЕЛОВЕК');
+        $recipient = $this->recipient();
+
+        $this->inbound($recipient, 'А интеграция с 1С есть?');
+        $this->inbound($recipient, 'И с МИС есть?');
+
+        $this->assertSame(ReplyDraftService::HANDOFF_TEXT, $this->outgoing()->sole()->text);
+        $this->assertTrue(OutreachReplyDraft::query()->where('status', OutreachReplyDraft::PENDING)->sole()->needs_human);
+    }
+
+    public function test_operator_topic_never_reaches_the_model(): void
+    {
+        $this->fakeServices('Дадим скидку.');
+
+        $this->inbound($this->recipient(), 'Можно скидку?');
+
+        $this->assertSame(ReplyDraftService::HANDOFF_TEXT, $this->outgoing()->sole()->text);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'openrouter.test'));
+    }
+
+    public function test_assistant_is_silent_after_operator_takes_the_dialog(): void
+    {
+        $this->fakeServices('Базовый тариф бесплатный.');
+        $recipient = $this->recipient();
+        app(ReplyDraftService::class)->takeOver($recipient->id);
+
+        $this->inbound($recipient->refresh(), 'Это бесплатно?');
+
+        $this->assertSame(0, $this->outgoing()->count());
+        $this->assertSame(OutreachReplyDraft::PENDING, OutreachReplyDraft::query()->sole()->status);
+    }
+
+    public function test_answered_question_does_not_also_send_the_video(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        Queue::fake();
+
+        $this->inbound($this->recipient(), 'Это бесплатно?');
+
+        Queue::assertNotPushed(SendReplyVideoJob::class);
+    }
+
+    private function outgoing()
+    {
+        return OutreachMessage::query()->where('direction', 'out');
+    }
+
+    private function fakeServices(string $answer): void
+    {
+        Http::fake([
+            'https://openrouter.test/*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => $answer]]]]),
+            'https://parser.test/api/v1/connections' => Http::response(['accounts' => [['service' => 'telegram', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/telegram/messages' => Http::response(['messageIds' => ['m1']]),
+        ]);
+    }
+
+    private function inbound(CampaignRecipient $recipient, string $text): void
+    {
+        $type = 'telegram.message.reply';
+        app(MessengerEventHandler::class)->handle(ParserEvent::query()->create([
+            'event_id' => 'auto-'.md5($text),
+            'type' => $type,
+            'source' => 'webhook',
+            'payload' => ['type' => $type, 'data' => [
+                'message' => ['id' => 'in-'.md5($text), 'text' => $text, 'outgoing' => false],
+                'inReplyTo' => ['clientRef' => 'cr:'.$recipient->id],
+            ]],
+        ]));
+    }
+
+    private function recipient(): CampaignRecipient
+    {
+        $parsed = ParsedOrganization::factory()->create(['city_id' => (int) City::query()->where('name', 'Краснодар')->value('id')]);
+        /** @var Clinic $clinic */
+        $clinic = app(ParsedOrganizationImporter::class)->import($parsed, null, false);
+        OrganizationContact::query()->create([
+            'clinic_id' => $clinic->id,
+            'type' => 'phone',
+            'value' => '+79001111111',
+            'presence' => ['telegram' => ['exists' => true, 'checked_at' => now()->toIso8601String()]],
+        ]);
+        $campaign = Campaign::query()->create([
+            'name' => 'auto',
+            'offer_template_id' => OfferTemplate::factory()->create()->id,
+            'channels' => ['telegram'],
+            'filters' => ['ids' => [$clinic->id]],
+            'strategy' => 'chain',
+            'status' => 'draft',
+            'created_by' => User::factory()->create()->id,
+        ]);
+        app(CampaignService::class)->build($campaign, null);
+
+        return $campaign->recipients()->where('channel', 'telegram')->firstOrFail();
+    }
+}
