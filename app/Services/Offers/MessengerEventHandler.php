@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Clinic;
 use App\Models\OutreachMessage;
+use App\Models\OutreachReplyDraft;
 use App\Models\ParserEvent;
 use App\Models\StopListEntry;
 use App\Models\User;
@@ -25,6 +26,7 @@ class MessengerEventHandler
         private readonly OfferSettings $settings,
         private readonly OptOutService $optOut,
         private readonly ReplyVideoSender $replyVideo,
+        private readonly ReplyDraftService $replyDrafts,
     ) {}
 
     public function handle(ParserEvent $event): void
@@ -101,7 +103,7 @@ class MessengerEventHandler
         }
         $recipient->loadMissing('clinic', 'offer.clinic');
 
-        OutreachMessage::query()->create([
+        $inbound = OutreachMessage::query()->create([
             'campaign_recipient_id' => $recipient->id,
             'offer_id' => $recipient->offer_id,
             'clinic_id' => $recipient->clinic_id,
@@ -127,6 +129,7 @@ class MessengerEventHandler
             $this->optOut->requestDeletion($clinic, 'chat', $offer, $text, null);
             StopListEntry::add($channel, $recipient->contact, 'unsubscribed', null, 'Запрос на удаление в чате');
             $recipient->advance('unsubscribed');
+            $this->replyDrafts->closePending($recipient->id, OutreachReplyDraft::DISMISSED);
             $this->notifyManagers($recipient, $channel, 'Запрос на удаление: '.$text, 'запрос на удаление');
 
             return;
@@ -138,12 +141,14 @@ class MessengerEventHandler
             }
             StopListEntry::add($channel, $recipient->contact, 'unsubscribed', null, 'Ответ «СТОП» в мессенджере');
             $recipient->advance('unsubscribed');
+            $this->replyDrafts->closePending($recipient->id, OutreachReplyDraft::DISMISSED);
             $this->notifyManagers($recipient, $channel, $text, 'отказ');
 
             return;
         }
 
         $this->notifyManagers($recipient, $channel, $text, 'ответ');
+        $this->replyDrafts->open($recipient, $inbound);
 
         if ($clinic !== null) {
             $this->replyVideo->schedule($clinic, $offer, $channel, (string) $recipient->contact, $recipient->id, false);

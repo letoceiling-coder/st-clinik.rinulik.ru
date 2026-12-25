@@ -21,12 +21,15 @@ class OutreachRateGuard
             return 0;
         }
 
-        $next = Cache::get($this->nextKey($kind, $channel));
+        // Ответ в начатом клиникой диалоге не ждёт паузу рассылки: у него своя, короткая (reply_interval).
+        $isDialog = $isReply && isset($config['reply_interval']);
+
+        $next = $isDialog ? null : Cache::get($this->nextKey($kind, $channel));
         if (is_string($next) && Carbon::parse($next)->isFuture()) {
             return max(1, (int) ceil(now()->diffInSeconds(Carbon::parse($next))));
         }
 
-        $minInterval = (int) ($config['min_interval'] ?? 0);
+        $minInterval = (int) ($config[$isDialog ? 'reply_interval' : 'min_interval'] ?? 0);
         $last = Cache::get($this->lastKey($kind, $channel));
         if (is_string($last) && $minInterval > 0) {
             $elapsed = (int) Carbon::parse($last)->diffInSeconds(now());

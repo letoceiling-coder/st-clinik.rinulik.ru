@@ -582,6 +582,11 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
 
 Route::middleware(['auth', 'verified', 'perm:offers.manage'])->prefix('crm')->name('crm.')->group(function () {
     Route::get('/', [Admin\CrmController::class, 'index'])->name('index');
+    Route::get('/dialogs', [Admin\ReplyDraftController::class, 'index'])->name('dialogs');
+    Route::put('/dialogs/settings', [Admin\ReplyDraftController::class, 'settings'])->name('dialogs.settings');
+    Route::post('/dialogs/{draft}/send', [Admin\ReplyDraftController::class, 'send'])->middleware('throttle:30,1')->name('dialogs.send');
+    Route::post('/dialogs/{draft}/regenerate', [Admin\ReplyDraftController::class, 'regenerate'])->middleware('throttle:10,1')->name('dialogs.regenerate');
+    Route::post('/dialogs/{draft}/dismiss', [Admin\ReplyDraftController::class, 'dismiss'])->name('dialogs.dismiss');
     Route::post('/check-contacts', [Admin\CrmController::class, 'checkContacts'])->middleware('throttle:10,1')->name('check-contacts');
     Route::post('/launch', [Admin\CrmController::class, 'launch'])->middleware('throttle:10,1')->name('launch');
     Route::post('/groups', [Admin\CrmController::class, 'storeGroup'])->middleware('throttle:30,1')->name('groups.store');
