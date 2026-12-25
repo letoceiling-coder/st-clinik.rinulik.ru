@@ -12,6 +12,7 @@ use App\Models\StopListEntry;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Notifications\SystemAlertNotification;
+use App\Support\ClinicAutoReply;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -115,6 +116,13 @@ class MessengerEventHandler
             'status' => 'received',
             'payload' => $data,
         ]);
+
+        // Заготовка автоответчика — не отклик: цепочка идёт дальше, ролик и ассистент молчат.
+        if (ClinicAutoReply::matches($text) && ! $this->isRefusal($text)) {
+            $inbound->forceFill(['kind' => 'auto_reply'])->save();
+
+            return;
+        }
 
         if ($recipient->chat_replied_at === null) {
             $recipient->chat_replied_at = now();
@@ -429,11 +437,21 @@ class MessengerEventHandler
         $snippet = Str::limit(trim($text), 200, '…');
         $label = Campaign::CHANNELS[$channel] ?? $channel;
         $body = "Клиника {$clinic} ({$kind}) в {$label}: {$snippet}";
-        $url = $recipient->offer_id ? route('admin.offers.show', $recipient->offer_id) : route('admin.offers.index');
+        // Живой ответ разбирают в диалогах, отказ и удаление — в карточке КП.
+        $url = match (true) {
+            $kind === 'ответ' => route('crm.dialogs'),
+            $recipient->offer_id !== null => route('admin.offers.show', $recipient->offer_id),
+            default => route('admin.offers.index'),
+        };
 
-        if ($recipient->offer?->created_by) {
+        $userIds = User::query()
+            ->where('status', 'active')
+            ->where(fn ($q) => $q->where('role', 'superadmin')->orWhere('id', (int) $recipient->offer?->created_by))
+            ->pluck('id');
+
+        foreach ($userIds as $userId) {
             UserNotification::query()->create([
-                'user_id' => $recipient->offer->created_by,
+                'user_id' => $userId,
                 'type' => 'offer_messenger_reply',
                 'title' => 'Ответ на КП в мессенджере',
                 'body' => $body,

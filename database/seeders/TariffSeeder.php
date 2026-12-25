@@ -12,18 +12,26 @@ class TariffSeeder extends Seeder
         $baseFeatures = [Tariff::FEATURE_ONLINE_BOOKING];
 
         Tariff::updateOrCreate(['slug' => 'base'], [
-            'name' => 'Базовый',
-            'description' => 'Бесплатный тариф для черновика и ограниченного размещения.',
+            'name' => 'Бесплатная публикация',
+            'description' => 'Публикация в каталоге бесплатна: все возможности кабинета без ограничений.',
             'price' => 0,
             'duration_days' => 3650,
-            'max_branches' => 1,
-            'max_doctors' => 3,
-            'max_photos' => 10,
-            'features' => $baseFeatures,
+            'max_branches' => null,
+            'max_doctors' => null,
+            'max_photos' => null,
+            'features' => [
+                Tariff::FEATURE_ONLINE_BOOKING,
+                Tariff::FEATURE_STATISTICS,
+                Tariff::FEATURE_PROMOTIONS,
+                Tariff::FEATURE_ASSISTANT_LEADS,
+                Tariff::FEATURE_ADVERTISING,
+            ],
             'is_active' => true,
             'is_default' => true,
             'sort' => 10,
         ]);
+
+        // Платной публикации нет (платно только продвижение): тарифы оставлены выключенными.
 
         Tariff::updateOrCreate(['slug' => 'standard'], [
             'name' => 'Стандарт',
@@ -37,7 +45,7 @@ class TariffSeeder extends Seeder
                 Tariff::FEATURE_STATISTICS,
                 Tariff::FEATURE_PROMOTIONS,
             ]),
-            'is_active' => true,
+            'is_active' => false,
             'is_default' => false,
             'sort' => 20,
         ]);
@@ -56,7 +64,7 @@ class TariffSeeder extends Seeder
                 Tariff::FEATURE_ASSISTANT_LEADS,
                 Tariff::FEATURE_ADVERTISING,
             ]),
-            'is_active' => true,
+            'is_active' => false,
             'is_default' => false,
             'sort' => 30,
         ]);
@@ -75,7 +83,7 @@ class TariffSeeder extends Seeder
                 Tariff::FEATURE_ASSISTANT_LEADS,
                 Tariff::FEATURE_ADVERTISING,
             ]),
-            'is_active' => true,
+            'is_active' => false,
             'is_default' => false,
             'sort' => 40,
         ]);

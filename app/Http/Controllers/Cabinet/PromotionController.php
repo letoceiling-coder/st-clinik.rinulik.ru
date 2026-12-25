@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Cabinet;
 
 use App\Models\ClinicPromotion;
 use App\Models\PromotionOrder;
-use App\Models\PromotionPackage;
 use App\Models\PromotionProduct;
 use App\Services\PromotionService;
 use Illuminate\Http\RedirectResponse;
@@ -28,15 +27,6 @@ class PromotionController extends CabinetController
             'requires_moderation' => $p->requires_moderation,
             'price' => $promotions->resolvePrice('product', $p->id, $cityId)?->price,
             'available' => $promotions->availableSlots($cityId, $p->code),
-        ]);
-
-        $packages = PromotionPackage::query()->where('is_active', true)->orderBy('sort')->get()->map(fn (PromotionPackage $p) => [
-            'id' => $p->id,
-            'code' => $p->code,
-            'name' => $p->name,
-            'description' => $p->description,
-            'duration_days' => $p->duration_days,
-            'price' => $promotions->resolvePrice('package', $p->id, $cityId)?->price,
         ]);
 
         $active = ClinicPromotion::query()
@@ -69,10 +59,8 @@ class PromotionController extends CabinetController
 
         return $this->render($request, 'Cabinet/Promotions', 'Продвижение', [
             'products' => $products,
-            'packages' => $packages,
             'active' => $active,
             'orders' => $orders,
-            'has_publication' => $promotions->hasActivePublication($branch),
             'labels' => [
                 'publication' => 'Публикация на сервисе',
                 'boost' => 'Подъём «Рекомендуем»',

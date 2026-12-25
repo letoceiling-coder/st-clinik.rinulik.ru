@@ -45,6 +45,7 @@ class ReplyDraftService
         private readonly ReplyAssistantSettings $settings,
         private readonly OpenRouterChatClient $openRouter,
         private readonly MessengerOfferSender $sender,
+        private readonly OperatorAlert $alert,
     ) {}
 
     /**
@@ -105,12 +106,12 @@ class ReplyDraftService
     {
         $config = $this->settings->get();
         if (! $config['enabled']) {
-            $this->leaveToHuman($draft, 'Ассистент выключен');
+            $this->leaveToHuman($draft, 'Ассистент выключен', false);
 
             return;
         }
         if ($config['knowledge'] === '') {
-            $this->leaveToHuman($draft, 'База знаний не заполнена');
+            $this->leaveToHuman($draft, 'База знаний не заполнена', false);
 
             return;
         }
@@ -202,6 +203,7 @@ class ReplyDraftService
 
         if (! $handoff && $this->autoReplies($draft->campaign_recipient_id) >= self::AUTO_LIMIT) {
             $draft->update(['needs_human' => true, 'reason' => 'Достигнут предел автоответов']);
+            $this->alert->send($draft, 'Достигнут предел автоответов');
             $handoff = true;
         }
 
@@ -222,6 +224,7 @@ class ReplyDraftService
             throw $e;
         } catch (OutreachBlockedException|RuntimeException $e) {
             $draft->update(['needs_human' => true, 'reason' => mb_substr('Не отправлено: '.$e->getMessage(), 0, 250)]);
+            $this->alert->send($draft, 'Ответ не отправился');
         }
     }
 
@@ -291,9 +294,12 @@ class ReplyDraftService
         SendAutoReplyJob::dispatch($draft->id, $handoff)->delay($at->utc());
     }
 
-    private function leaveToHuman(OutreachReplyDraft $draft, string $reason): void
+    private function leaveToHuman(OutreachReplyDraft $draft, string $reason, bool $alert = true): void
     {
         $draft->update(['draft' => null, 'needs_human' => true, 'reason' => $reason]);
+        if ($alert) {
+            $this->alert->send($draft, $reason);
+        }
     }
 
     private function systemPrompt(string $knowledge): string

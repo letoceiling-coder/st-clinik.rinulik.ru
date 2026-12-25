@@ -204,7 +204,7 @@ export default function AdminPromotions({ products, packages, prices, settings, 
 
             {tab === 'products' ? (
                 <div className="stack-lg">
-                    <p className="text-sm text-muted">Доп. опции покупаются отдельно при активном пакете публикации. Поле «Дней» — срок действия услуги после активации.</p>
+                    <p className="text-sm text-muted">Публикация в каталоге бесплатна, платные только услуги продвижения. Поле «Дней» — срок действия услуги после активации.</p>
                     <form className="card stack" onSubmit={saveProduct}>
                         <h2>Новая доп. опция</h2>
                         <TextField label="Код" required value={productForm.data.code} onChange={(e) => productForm.setData('code', e.target.value)} hint="boost, banner_home, banner_catalog" />

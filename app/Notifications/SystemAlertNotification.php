@@ -18,6 +18,8 @@ class SystemAlertNotification extends Notification
     public function __construct(
         private readonly string $title,
         private readonly string $body,
+        private readonly string $path = '/admin/system',
+        private readonly string $actionLabel = 'Состояние системы',
     ) {}
 
     /** @return list<string> */
@@ -36,11 +38,11 @@ class SystemAlertNotification extends Notification
         return (new MailMessage)
             ->subject($this->title)
             ->line($this->body)
-            ->action('Состояние системы', url('/admin/system'));
+            ->action($this->actionLabel, url($this->path));
     }
 
     public function toMax(object $notifiable): string
     {
-        return $this->title."\n\n".$this->body."\n\n".url('/admin/system');
+        return $this->title."\n\n".$this->body."\n\n".url($this->path);
     }
 }

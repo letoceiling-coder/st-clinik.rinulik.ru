@@ -25,6 +25,8 @@ class TariffSubscriptionTest extends TestCase
         parent::setUp();
         $this->seed(FoundationSeeder::class);
         $this->seed(TariffSeeder::class);
+        // Платные тарифы выключены (публикация бесплатна); механика оплаты и продления остаётся.
+        Tariff::query()->update(['is_active' => true]);
     }
 
     public function test_assign_default_tariff_on_new_branch(): void

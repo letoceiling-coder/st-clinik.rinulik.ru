@@ -40,6 +40,8 @@ class PaymentLifecycleTest extends TestCase
         parent::setUp();
         $this->seed(FoundationSeeder::class);
         $this->seed(TariffSeeder::class);
+        // Платные тарифы выключены (публикация бесплатна); механика оплаты и продления остаётся.
+        Tariff::query()->update(['is_active' => true]);
         config(['tbank.terminal_key' => 'TBankTest', 'tbank.password' => 'test-secret']);
 
         $this->owner = User::factory()->create(['role' => 'clinic_owner', 'status' => 'active', 'email' => 'owner@clinic.test']);

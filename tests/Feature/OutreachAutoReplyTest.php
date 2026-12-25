@@ -113,6 +113,28 @@ class OutreachAutoReplyTest extends TestCase
         Queue::assertNotPushed(SendReplyVideoJob::class);
     }
 
+    public function test_handoff_alerts_the_operator(): void
+    {
+        $this->fakeServices('НУЖЕН_ЧЕЛОВЕК');
+        $admin = User::factory()->create(['role' => 'superadmin', 'status' => 'active']);
+
+        $this->inbound($this->recipient(), 'А интеграция с 1С есть?');
+
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $admin->id, 'type' => 'offer_dialog_operator', 'url' => route('crm.dialogs')]);
+    }
+
+    public function test_clinic_autoresponder_is_ignored(): void
+    {
+        $this->fakeServices('Здравствуйте!');
+        $recipient = $this->recipient();
+
+        $this->inbound($recipient, 'Спасибо за обращение в клинику! Чем мы можем вам помочь?');
+
+        $this->assertNull($recipient->refresh()->chat_replied_at);
+        $this->assertSame(0, OutreachReplyDraft::query()->count());
+        $this->assertSame(0, $this->outgoing()->count());
+    }
+
     private function outgoing()
     {
         return OutreachMessage::query()->where('direction', 'out');

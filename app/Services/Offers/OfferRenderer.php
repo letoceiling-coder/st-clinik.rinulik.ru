@@ -6,7 +6,7 @@ use App\Models\AnalyticsEvent;
 use App\Models\Clinic;
 use App\Models\Lead;
 use App\Models\ParsedOrganization;
-use App\Models\PromotionPackage;
+use App\Models\PromotionProduct;
 use App\Models\Tariff;
 use App\Services\Monetization\MonetizationSettings;
 use App\Services\PromotionService;
@@ -329,12 +329,12 @@ class OfferRenderer
     /** @return list<array{name: string, description: string|null, price: int|null, days: int}> */
     public function tariffList(int $cityId): array
     {
-        return PromotionPackage::query()->where('is_active', true)->orderBy('sort')->get()
-            ->map(fn (PromotionPackage $p) => [
+        return PromotionProduct::query()->where('is_active', true)->orderBy('sort')->get()
+            ->map(fn (PromotionProduct $p) => [
                 'name' => (string) $p->name,
                 'description' => $p->description,
                 // Цены продвижения хранятся в копейках.
-                'price' => ($kopecks = $this->promotions->resolvePrice('package', $p->id, $cityId)?->price) !== null ? (int) round($kopecks / 100) : null,
+                'price' => ($kopecks = $this->promotions->resolvePrice('product', $p->id, $cityId)?->price) !== null ? (int) round($kopecks / 100) : null,
                 'days' => (int) $p->duration_days,
             ])
             ->values()->all();

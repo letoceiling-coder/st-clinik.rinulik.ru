@@ -28,6 +28,8 @@ class PromotionTest extends TestCase
         parent::setUp();
         $this->seed(FoundationSeeder::class);
         $this->seed(PromotionSeeder::class);
+        // Пакеты публикации выключены (публикация бесплатна); механика заказов по ним остаётся.
+        PromotionPackage::query()->update(['is_active' => true]);
     }
 
     public function test_admin_promotions_page_requires_permission(): void
@@ -62,15 +64,14 @@ class PromotionTest extends TestCase
         ]);
     }
 
-    public function test_boost_requires_active_publication(): void
+    public function test_boost_is_available_without_paid_publication(): void
     {
-        [$owner, $clinic] = $this->clinicOwner();
+        [, $clinic] = $this->clinicOwner();
         $product = PromotionProduct::query()->where('code', 'boost')->firstOrFail();
 
         $check = app(PromotionService::class)->canPurchase($clinic, 'product', $product->id);
 
-        $this->assertFalse($check['ok']);
-        $this->assertStringContainsString('публикации', $check['message'] ?? '');
+        $this->assertTrue($check['ok'], (string) $check['message']);
     }
 
     public function test_paid_boost_order_creates_active_promotion(): void

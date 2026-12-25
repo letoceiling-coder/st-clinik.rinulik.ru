@@ -15,7 +15,7 @@ class PromotionSeeder extends Seeder
     {
         $boost = PromotionProduct::updateOrCreate(['code' => 'boost'], [
             'name' => 'Подъём в каталоге «Рекомендуем»',
-            'description' => 'Блок «Рекомендуем» вверху каталога и приоритет в списке. Покупается отдельно при активном пакете публикации.',
+            'description' => 'Блок «Рекомендуем» вверху каталога и приоритет в списке. Платная услуга по желанию.',
             'duration_days' => 30,
             'requires_moderation' => false,
             'is_active' => true,
@@ -24,7 +24,7 @@ class PromotionSeeder extends Seeder
 
         $bannerHome = PromotionProduct::updateOrCreate(['code' => 'banner_home'], [
             'name' => 'Рекламный баннер на главной',
-            'description' => 'Баннер на главной странице города. Покупается отдельно при активном пакете публикации.',
+            'description' => 'Баннер на главной странице города. Платная услуга по желанию.',
             'duration_days' => 30,
             'requires_moderation' => true,
             'is_active' => true,
@@ -33,7 +33,7 @@ class PromotionSeeder extends Seeder
 
         $bannerCatalog = PromotionProduct::updateOrCreate(['code' => 'banner_catalog'], [
             'name' => 'Рекламный баннер в каталоге',
-            'description' => 'Баннер над списком клиник. Покупается отдельно при активном пакете публикации.',
+            'description' => 'Баннер над списком клиник. Платная услуга по желанию.',
             'duration_days' => 30,
             'requires_moderation' => true,
             'is_active' => true,
@@ -49,7 +49,7 @@ class PromotionSeeder extends Seeder
             'name' => 'Публикация 1 месяц',
             'description' => 'Право на размещение клиники в каталоге на 30 дней.',
             'duration_days' => 30,
-            'is_active' => true,
+            'is_active' => false,
             'sort' => 10,
         ]);
         $publish1m->products()->detach();
@@ -58,7 +58,7 @@ class PromotionSeeder extends Seeder
             'name' => 'Публикация 6 месяцев',
             'description' => 'Право на размещение клиники в каталоге на 180 дней.',
             'duration_days' => 180,
-            'is_active' => true,
+            'is_active' => false,
             'sort' => 20,
         ]);
         $publish6m->products()->detach();
@@ -67,7 +67,7 @@ class PromotionSeeder extends Seeder
             'name' => 'Публикация 12 месяцев',
             'description' => 'Право на размещение клиники в каталоге на 365 дней.',
             'duration_days' => 365,
-            'is_active' => true,
+            'is_active' => false,
             'sort' => 30,
         ]);
         $publish12m->products()->detach();

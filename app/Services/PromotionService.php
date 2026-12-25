@@ -66,29 +66,12 @@ class PromotionService
             ->first();
     }
 
-    public function hasActivePublication(Clinic $clinic): bool
-    {
-        if ($this->subscriptions->activeSubscription($clinic)) {
-            return true;
-        }
-
-        return ClinicPromotion::query()
-            ->active()
-            ->where('clinic_id', $clinic->id)
-            ->where('product_code', 'publication')
-            ->exists();
-    }
-
     /** @return array{ok: bool, message: string|null} */
     public function canPurchase(Clinic $clinic, string $type, int $id): array
     {
         $item = $this->priceable($type, $id);
         if (! $item || ! ($item->is_active ?? true)) {
             return ['ok' => false, 'message' => 'Тариф недоступен.'];
-        }
-
-        if ($type === 'product' && ! $this->hasActivePublication($clinic)) {
-            return ['ok' => false, 'message' => 'Сначала оформите пакет публикации на сервисе.'];
         }
 
         $price = $this->resolvePrice($type, $id, (int) $clinic->city_id);

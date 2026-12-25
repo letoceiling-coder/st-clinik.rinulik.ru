@@ -27,6 +27,7 @@ class ContentModerationTest extends TestCase
         parent::setUp();
         $this->seed(FoundationSeeder::class);
         $this->seed(PromotionSeeder::class);
+        PromotionPackage::query()->update(['is_active' => true]);
     }
 
     public function test_new_review_notifies_clinic_owner(): void

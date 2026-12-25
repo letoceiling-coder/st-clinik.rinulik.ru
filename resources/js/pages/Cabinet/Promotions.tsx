@@ -21,15 +21,6 @@ interface Product {
     available: number;
 }
 
-interface PackageItem {
-    id: number;
-    code: string;
-    name: string;
-    description: string | null;
-    duration_days: number;
-    price: number | null | undefined;
-}
-
 interface ActivePromotion {
     id: number;
     product_code: string;
@@ -50,10 +41,8 @@ interface OrderRow {
 
 interface Props {
     products: Product[];
-    packages: PackageItem[];
     active: ActivePromotion[];
     orders: OrderRow[];
-    has_publication: boolean;
     tbank_configured: boolean;
     labels: Record<string, string>;
 }
@@ -173,7 +162,7 @@ function CheckoutForm({
     );
 }
 
-export default function CabinetPromotions({ products, packages, active, orders, has_publication, tbank_configured, labels }: Props) {
+export default function CabinetPromotions({ products, active, orders, tbank_configured, labels }: Props) {
     const { flash } = usePage<SharedProps>().props;
 
     return (
@@ -205,23 +194,8 @@ export default function CabinetPromotions({ products, packages, active, orders, 
             ) : null}
 
             <section className="stack-lg">
-                <h2>Пакеты публикации</h2>
-                <p className="text-sm text-muted">Выберите срок размещения клиники на сервисе: 1, 6 или 12 месяцев.</p>
-                {packages.length === 0 ? (
-                    <EmptyState title="Пакеты пока не настроены" text="Обратитесь к администратору каталога." />
-                ) : (
-                    <div className="promo-grid">
-                        {packages.map((p) => (
-                            <CheckoutForm key={p.id} type="package" id={p.id} name={p.name} price={p.price} description={p.description} durationDays={p.duration_days} requiresBanner={false} />
-                        ))}
-                    </div>
-                )}
-            </section>
-
-            <section className="stack-lg">
-                <h2>Дополнительные опции</h2>
-                <p className="text-sm text-muted">Подъём в каталоге и рекламные баннеры. Доступны только при активном пакете публикации.</p>
-                {!has_publication ? <p className="alert alert--warning">Сначала оформите пакет публикации — без него доп. опции недоступны.</p> : null}
+                <h2>Платное продвижение</h2>
+                <p className="text-sm text-muted">Публикация клиники в каталоге бесплатна. Подъём в каталоге и рекламные баннеры подключаются по желанию.</p>
                 {products.length === 0 ? (
                     <EmptyState title="Доп. опции пока не настроены" />
                 ) : (
@@ -241,14 +215,8 @@ export default function CabinetPromotions({ products, packages, active, orders, 
                                         durationDays={p.duration_days}
                                         requiresBanner={p.requires_moderation}
                                         bannerCode={isBanner ? (p.code as BannerProductCode) : undefined}
-                                        disabled={!has_publication || p.available === 0}
-                                        disabledReason={
-                                            !has_publication
-                                                ? 'Требуется активный пакет публикации.'
-                                                : p.available === 0
-                                                  ? 'Достигнут лимит размещений в вашем городе.'
-                                                  : undefined
-                                        }
+                                        disabled={p.available === 0}
+                                        disabledReason={p.available === 0 ? 'Достигнут лимит размещений в вашем городе.' : undefined}
                                     />
                                 </div>
                             );
