@@ -8,6 +8,7 @@ use App\Models\Service;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\FormulaCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\OpenSpoutException;
 use OpenSpout\Reader\SheetInterface;
@@ -296,8 +297,9 @@ class PriceListExcel
                 break;
             }
 
-            foreach ($row->getCells() as $cell) {
-                if ($this->normalizeHeader((string) $cell->getValue()) === 'код услуги') {
+            foreach ($row->cells as $cell) {
+                $value = $cell->getValue();
+                if (is_string($value) && $this->normalizeHeader($value) === 'код услуги') {
                     return $rowIndex;
                 }
             }
@@ -453,15 +455,17 @@ class PriceListExcel
     private function cells(Row $row): array
     {
         $values = [];
-        foreach ($row->getCells() as $cell) {
-            $values[] = trim((string) $cell->getValue());
+        for ($index = 0; $index < count(self::HEADERS); $index++) {
+            $cell = $row->cells[$index] ?? null;
+            $value = $cell instanceof FormulaCell ? $cell->getComputedValue() : $cell?->getValue();
+            // Формулы специализации и кода в пустых строках образца дают 0 — это пустая ячейка, а не услуга.
+            if ($cell instanceof FormulaCell && in_array($index, [0, 2], true) && is_numeric($value) && (float) $value === 0.0) {
+                $value = '';
+            }
+            $values[] = is_scalar($value) ? trim((string) $value) : '';
         }
 
-        while (count($values) < count(self::HEADERS)) {
-            $values[] = '';
-        }
-
-        return array_slice($values, 0, count(self::HEADERS));
+        return $values;
     }
 
     /** @param list<string|null> $cells */

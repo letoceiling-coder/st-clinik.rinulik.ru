@@ -50,7 +50,7 @@ class CabinetPriceImportTest extends TestCase
         $this->actingAs($this->owner)
             ->post('/clinic-cabinet/prices/import', ['file' => UploadedFile::fake()->createWithContent('price.xlsx', $content)])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('import_report', fn (array $report) => $report['updated'] === 1 && $report['errors'] === []);
+            ->assertSessionHas('import_report', fn (array $report) => $report['updated'] === 1 && $report['skipped'] === 0 && $report['errors'] === []);
     }
 
     public function test_broken_and_foreign_files_are_rejected_without_server_error(): void
