@@ -77,7 +77,7 @@ class OutreachAutoReplyTest extends TestCase
         $this->inbound($recipient, 'А интеграция с 1С есть?');
         $this->inbound($recipient, 'И с МИС есть?');
 
-        $this->assertSame(ReplyDraftService::handoffText(), $this->outgoing()->sole()->text);
+        $this->assertStringStartsWith(ReplyDraftService::handoffText(), (string) $this->outgoing()->sole()->text);
         $this->assertTrue(OutreachReplyDraft::query()->where('status', OutreachReplyDraft::PENDING)->sole()->needs_human);
     }
 
@@ -87,7 +87,7 @@ class OutreachAutoReplyTest extends TestCase
 
         $this->inbound($this->recipient(), 'Можно скидку?');
 
-        $this->assertSame(ReplyDraftService::handoffText(), $this->outgoing()->sole()->text);
+        $this->assertStringStartsWith(ReplyDraftService::handoffText(), (string) $this->outgoing()->sole()->text);
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'openrouter.test'));
     }
 
@@ -111,6 +111,16 @@ class OutreachAutoReplyTest extends TestCase
         $this->inbound($this->recipient(), 'Это бесплатно?');
 
         Queue::assertNotPushed(SendReplyVideoJob::class);
+    }
+
+    public function test_request_for_a_link_gets_the_video_not_an_operator(): void
+    {
+        config(['outreach.reply_video.enabled' => true]);
+        Queue::fake();
+
+        $this->inbound($this->recipient(), 'Пришлите ссылку, пожалуйста?');
+
+        Queue::assertPushed(SendReplyVideoJob::class);
     }
 
     public function test_handoff_alerts_the_operator(): void

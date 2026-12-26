@@ -41,6 +41,9 @@ class ReplyDraftService
     /** Темы, на которые ассистент не отвечает сам, что бы ни решила модель. */
     private const OPERATOR_TOPICS = '/оператор|менеджер|живо(й|го)\s+человек|позвон|перезвон|созвон|договор|сч[её]т(?!ч)|возврат|скидк|жалоб|претензи|персональн|не\s+могу\s+войти|парол/iu';
 
+    /** Просьба прислать страницу или ролик: это не вопрос к базе знаний, ответ на неё — ссылка. */
+    private const LINK_REQUEST = '/присылай|пришл|скинь|скиньте|отправ(ь|ьте|ляйте)(?!\p{L})|ссылк/iu';
+
     /** Сообщение клинике о передаче специалисту — со ссылкой на ответы, пока она ждёт. */
     public static function handoffText(): string
     {
@@ -61,12 +64,18 @@ class ReplyDraftService
     public function answersItself(CampaignRecipient $recipient, OutreachMessage $inbound, bool $videoSent): bool
     {
         $config = $this->settings->get();
+        $text = (string) $inbound->text;
+        $operator = preg_match(self::OPERATOR_TOPICS, $text) === 1;
+
+        // Просят ссылку, а её ещё не присылали: отвечает ролик со ссылкой, а не ассистент.
+        if (! $videoSent && ! $operator && preg_match(self::LINK_REQUEST, $text) === 1) {
+            return false;
+        }
 
         return $config['enabled'] && $config['auto'] && $config['knowledge'] !== ''
             && in_array($inbound->channel, self::AUTO_CHANNELS, true)
             && $recipient->assistant_paused_at === null
-            && ($videoSent || str_contains((string) $inbound->text, '?')
-                || preg_match(self::OPERATOR_TOPICS, (string) $inbound->text) === 1);
+            && ($videoSent || $operator || str_contains($text, '?'));
     }
 
     /** Заводит диалог на входящее сообщение клиники. Повторную доставку того же сообщения пропускает. */
@@ -262,9 +271,7 @@ class ReplyDraftService
         if (! $handoff && $this->autoReplies($draft->campaign_recipient_id) === 0) {
             $text = 'Я виртуальный помощник '.config('app.name').'. '.$text;
         }
-        if (! $handoff) {
-            $text .= $this->pageLinks($draft);
-        }
+        $text .= $this->pageLinks($draft);
 
         try {
             $this->deliver($draft, $text, null, $handoff ? self::HANDOFF_KIND : self::KIND);
@@ -318,8 +325,8 @@ class ReplyDraftService
     }
 
     /**
-     * В первом сообщении ссылок нет, а ассистент отвечает вместо ролика: без этого клиника
-     * не получила бы свою страницу. Добавляем один раз, пока ссылку ей ещё не присылали.
+     * В первом сообщении ссылок нет, а ассистент (и передача оператору) идёт вместо ролика: без этого
+     * клиника не получила бы свою страницу. Добавляем один раз, пока ссылку ей ещё не присылали.
      */
     private function pageLinks(OutreachReplyDraft $draft): string
     {
