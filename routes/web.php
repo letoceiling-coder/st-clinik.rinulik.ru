@@ -42,6 +42,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\Webhooks\MaxWebhookController;
 use App\Http\Controllers\Webhooks\ParserWebhookController;
+use App\Http\Controllers\Webhooks\TelegramBotWebhookController;
 use App\Http\Controllers\Webhooks\VkWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -112,6 +113,7 @@ Route::post('/demo-exit', [OfferController::class, 'leaveDemo'])->name('demo.lea
 Route::post('/webhooks/max', MaxWebhookController::class)->name('webhooks.max');
 Route::post('/webhooks/vk', VkWebhookController::class)->middleware('throttle:120,1')->name('webhooks.vk');
 Route::post('/webhooks/parser', ParserWebhookController::class)->middleware('throttle:240,1')->name('webhooks.parser');
+Route::post('/webhooks/telegram-bot', TelegramBotWebhookController::class)->middleware('throttle:240,1')->name('webhooks.telegram-bot');
 
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/max', [MaxMiniAppController::class, 'home'])->name('max.miniapp');
@@ -437,6 +439,10 @@ Route::middleware(['auth', 'perm:admin.dashboard'])->prefix('admin')->name('admi
         Route::post('/system/refresh', [Admin\SystemHealthController::class, 'refresh'])->name('system.refresh');
     });
 
+    Route::middleware('perm:admin.integrations')->group(function () {
+        Route::get('/telegram-bot', [Admin\TelegramBotController::class, 'index'])->name('telegram-bot');
+        Route::post('/telegram-bot/{telegramBotAdmin}', [Admin\TelegramBotController::class, 'decide'])->name('telegram-bot.decide')->whereNumber('telegramBotAdmin');
+    });
     Route::middleware('perm:admin.integrations')->prefix('integrations')->name('integrations.')->group(function () {
         Route::get('/max-publish', [Admin\MaxPublishController::class, 'index'])->name('max-publish');
         Route::get('/messengers', [Admin\MessengerIntegrationController::class, 'index'])->name('messengers');

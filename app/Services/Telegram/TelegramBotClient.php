@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Services\Telegram;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Telegram Bot API. Токен стоит в адресе запроса, поэтому наружу уходят только обезличенные ошибки.
+ * IPv6 до api.telegram.org с сервера не доходит — только IPv4.
+ */
+class TelegramBotClient
+{
+    public function configured(): bool
+    {
+        return filled(config('services.telegram_bot.token'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed> поле result ответа
+     */
+    public function call(string $method, array $params = []): array
+    {
+        $token = (string) config('services.telegram_bot.token');
+        if ($token === '') {
+            throw new RuntimeException('Не задан токен бота Telegram.');
+        }
+
+        try {
+            $response = $this->http()->post("https://api.telegram.org/bot{$token}/{$method}", $params);
+        } catch (Throwable $e) {
+            throw new RuntimeException('Telegram не ответил: '.mb_substr(str_replace($token, '***', $e->getMessage()), 0, 200));
+        }
+
+        if (! $response->successful() || $response->json('ok') !== true) {
+            throw new RuntimeException('Telegram отклонил запрос: '.(string) $response->json('description', 'HTTP '.$response->status()));
+        }
+
+        $result = $response->json('result');
+
+        return is_array($result) ? $result : [];
+    }
+
+    /** @param  list<list<array<string, string>>>  $buttons */
+    public function send(string $chatId, string $text, array $buttons = []): void
+    {
+        $params = [
+            'chat_id' => $chatId,
+            'text' => mb_substr($text, 0, 4000),
+            'link_preview_options' => ['is_disabled' => true],
+        ];
+        if ($buttons !== []) {
+            $params['reply_markup'] = ['inline_keyboard' => $buttons];
+        }
+
+        $this->call('sendMessage', $params);
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::timeout(15)->withOptions(['force_ip_resolve' => 'v4'])->acceptJson()->asJson();
+    }
+}

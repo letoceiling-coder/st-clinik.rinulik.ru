@@ -12,6 +12,7 @@ use App\Services\IntegrationSettings;
 use App\Services\Max\MaxWebhookSync;
 use App\Services\Notifications\NotificationSubscriptionService;
 use App\Services\Notifications\WebPushSender;
+use App\Services\Telegram\TelegramBotSetup;
 use App\Support\Vapid;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,6 +109,17 @@ class IntegrationController extends AdminController
         $message = $changed->isEmpty()
             ? 'Изменений нет.'
             : 'Настройки «'.config("integrations.groups.{$group}.title").'» сохранены.';
+
+        if ($group === 'telegram_bot' && $changed->contains('bot_token') && filled($after['bot_token'] ?? null)) {
+            try {
+                config(['services.telegram_bot.token' => $after['bot_token']]);
+                app(TelegramBotSetup::class)->sync();
+            } catch (Throwable $e) {
+                return back()->with('error', $message.' '.$e->getMessage());
+            }
+
+            return back()->with('success', $message.' Webhook бота установлен.');
+        }
 
         // Новый токен или секрет бота MAX — сразу переустанавливаем webhook, иначе вход и бот перестанут работать.
         if ($group === 'max_bot' && $changed->intersect(['bot_token', 'webhook_secret'])->isNotEmpty()) {

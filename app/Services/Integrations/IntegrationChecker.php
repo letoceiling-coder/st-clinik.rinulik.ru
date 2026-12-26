@@ -5,6 +5,7 @@ namespace App\Services\Integrations;
 use App\Services\IntegrationSettings;
 use App\Services\Max\MaxBotClient;
 use App\Services\Payments\TBankAcquiringService;
+use App\Services\Telegram\TelegramBotSetup;
 use App\Support\Vapid;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -37,6 +38,7 @@ class IntegrationChecker
                 'yandex_oauth' => $this->oauthApp($values, 'yandex', fn (string $id) => preg_match('/^[a-f0-9]{32}$/', $id) === 1),
                 'vk_oauth' => $this->oauthApp($values, 'vk', fn (string $id) => ctype_digit($id)),
                 'max_bot' => $this->maxBot($values),
+                'telegram_bot' => $this->telegramBot($values),
                 'vk_community' => $this->vkCommunity($values),
                 'mail' => $this->mail($values, 'mail', $adminEmail),
                 'mail_offers' => $this->mail($values, 'offers', $adminEmail),
@@ -124,6 +126,21 @@ class IntegrationChecker
         return $idOk && $redirectOk
             ? CheckResult::ok('Настройки корректны. Окончательная проверка — вход по кнопке на странице входа.', $details)
             : CheckResult::fail('Исправьте отмеченные поля.', $details);
+    }
+
+    /** @param array<string, string|null> $v */
+    private function telegramBot(array $v): CheckResult
+    {
+        if ($missing = $this->missing($v, ['bot_token' => 'токен бота'])) {
+            return $missing;
+        }
+
+        config(['services.telegram_bot.token' => $v['bot_token']]);
+        $username = app(TelegramBotSetup::class)->sync();
+
+        return CheckResult::ok('Бот подключён, webhook установлен.', [
+            ['label' => 'Username', 'value' => $username !== '' ? '@'.$username : '—'],
+        ]);
     }
 
     /** @param array<string, string|null> $v */

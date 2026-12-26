@@ -156,6 +156,32 @@ MD,
 MD,
         ],
 
+        'telegram_bot' => [
+            'category' => 'auth',
+            'title' => 'Telegram: бот уведомлений',
+            'description' => 'Уведомления администраторам и ссылки подключения мессенджеров. Доступ — по заявке.',
+            'docs_url' => 'https://core.telegram.org/bots/api',
+            'checkable' => true,
+            'fields' => [
+                'bot_token' => ['label' => 'Токен бота', 'type' => 'password', 'secret' => true],
+                'bot_username' => ['label' => 'Username бота (без @)', 'type' => 'text', 'secret' => false, 'optional' => true, 'help' => 'Заполняется автоматически.'],
+                'webhook_secret' => ['label' => 'Секрет webhook', 'type' => 'password', 'secret' => true, 'optional' => true, 'help' => 'Создаётся автоматически при проверке подключения.'],
+            ],
+            'config' => [
+                'bot_token' => 'services.telegram_bot.token',
+                'bot_username' => 'services.telegram_bot.username',
+                'webhook_secret' => 'services.telegram_bot.webhook_secret',
+            ],
+            'hints' => [
+                'URL webhook' => '{app_url}/webhooks/telegram-bot',
+            ],
+            'instructions' => <<<'MD'
+1. Создайте бота у [@BotFather](https://t.me/BotFather) и вставьте токен выше.
+2. **Проверить подключение** установит webhook и команды.
+3. Откройте бота, отправьте /auth_admin и одобрите заявку в разделе «Бот уведомлений».
+MD,
+        ],
+
         'vk_community' => [
             'category' => 'auth',
             'title' => 'Сообщество VK',

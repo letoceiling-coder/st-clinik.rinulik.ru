@@ -44,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhooks/max',
             'webhooks/vk',
             'webhooks/parser',
+            'webhooks/telegram-bot',
         ]);
 
         $middleware->web(append: [
