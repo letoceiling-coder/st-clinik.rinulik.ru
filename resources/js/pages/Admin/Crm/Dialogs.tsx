@@ -98,7 +98,7 @@ export default function CrmDialogs({ channels, total, assistant, dialogs, journa
             <Panel title="База знаний ассистента">
                 <form className="stack" onSubmit={save}>
                     <Switch label="Готовить черновики ответов" checked={settings.data.enabled} onChange={(e) => settings.setData('enabled', e.target.checked)} />
-                    <Switch label="Отвечать самому в Telegram" checked={settings.data.auto} onChange={(e) => settings.setData('auto', e.target.checked)} />
+                    <Switch label="Отвечать самому в мессенджерах" checked={settings.data.auto} onChange={(e) => settings.setData('auto', e.target.checked)} />
                     <TextField
                         label="Модель OpenRouter"
                         hint="Пусто — модель по умолчанию. Например, anthropic/claude-haiku-5.5."

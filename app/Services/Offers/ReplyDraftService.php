@@ -29,7 +29,7 @@ class ReplyDraftService
     public const HANDOFF_TEXT = 'Передал ваш вопрос специалисту, он ответит вам.';
 
     /** @var list<string> Каналы, в которых ассистент отвечает сам. */
-    public const AUTO_CHANNELS = ['telegram'];
+    public const AUTO_CHANNELS = ['telegram', 'whatsapp', 'max', 'vk'];
 
     /** После стольких автоответов в диалоге подключается человек. */
     public const AUTO_LIMIT = 5;
@@ -55,7 +55,8 @@ class ReplyDraftService
     ) {}
 
     /**
-     * Ответит ли ассистент сам вместо ролика: на вопрос — да, на остальное — только когда ролик уже отправлен.
+     * Ответит ли ассистент сам вместо ролика: на вопрос и на просьбу, требующую оператора, — да,
+     * на остальное — только когда ролик уже отправлен.
      */
     public function answersItself(CampaignRecipient $recipient, OutreachMessage $inbound, bool $videoSent): bool
     {
@@ -64,7 +65,8 @@ class ReplyDraftService
         return $config['enabled'] && $config['auto'] && $config['knowledge'] !== ''
             && in_array($inbound->channel, self::AUTO_CHANNELS, true)
             && $recipient->assistant_paused_at === null
-            && ($videoSent || str_contains((string) $inbound->text, '?'));
+            && ($videoSent || str_contains((string) $inbound->text, '?')
+                || preg_match(self::OPERATOR_TOPICS, (string) $inbound->text) === 1);
     }
 
     /** Заводит диалог на входящее сообщение клиники. Повторную доставку того же сообщения пропускает. */
@@ -260,6 +262,9 @@ class ReplyDraftService
         if (! $handoff && $this->autoReplies($draft->campaign_recipient_id) === 0) {
             $text = 'Я виртуальный помощник '.config('app.name').'. '.$text;
         }
+        if (! $handoff) {
+            $text .= $this->pageLinks($draft);
+        }
 
         try {
             $this->deliver($draft, $text, null, $handoff ? self::HANDOFF_KIND : self::KIND);
@@ -310,6 +315,26 @@ class ReplyDraftService
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * В первом сообщении ссылок нет, а ассистент отвечает вместо ролика: без этого клиника
+     * не получила бы свою страницу. Добавляем один раз, пока ссылку ей ещё не присылали.
+     */
+    private function pageLinks(OutreachReplyDraft $draft): string
+    {
+        $offer = $draft->campaignRecipient?->offer;
+        if ($offer === null || blank($offer->short_code)) {
+            return '';
+        }
+        $link = $offer->shortUrl();
+        $sent = OutreachMessage::query()
+            ->where('campaign_recipient_id', $draft->campaign_recipient_id)
+            ->where('direction', 'out')
+            ->where('text', 'like', '%'.$link.'%')
+            ->exists();
+
+        return $sent ? '' : "\n\nСтраница вашей клиники: {$link}\nЕсли неактуально, убрать из каталога: ".route('offer.stop', ['code' => $offer->short_code]);
     }
 
     private function autoReplies(int $recipientId): int

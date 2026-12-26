@@ -26,6 +26,7 @@ Schedule::command('max:sync-webhook')->hourly()->withoutOverlapping()->onOneServ
 Schedule::command('subscriptions:process')->dailyAt('09:00')->withoutOverlapping()->onOneServer();
 Schedule::command('outreach:process-deletions')->dailyAt('04:40')->withoutOverlapping()->onOneServer();
 Schedule::command('outreach:run-chains')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('outreach:watch')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 // Проверка мобильных номеров клиник в мессенджерах: у каждого канала свой процесс и свой темп (MAX — 30–40 с на номер).
 foreach (['max', 'telegram', 'whatsapp'] as $presenceChannel) {
     Schedule::command("outreach:presence-sweep {$presenceChannel} --minutes=9")->everyTenMinutes()->withoutOverlapping(30)->runInBackground()->onOneServer();

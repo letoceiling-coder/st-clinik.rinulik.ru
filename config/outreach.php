@@ -94,7 +94,8 @@ return [
     ],
     'rate_limits' => [
         'send' => [
-            'telegram' => ['min_interval' => 30, 'daily' => 40],
+            // reply_reserve — ответы клиникам не должны ждать завтра, когда рассылка выбрала дневной лимит.
+            'telegram' => ['min_interval' => 30, 'daily' => 40, 'reply_reserve' => 10, 'reply_interval' => 30],
             // Лимит парсера для MAX и WhatsApp — 60 в сутки: 50 на рассылку и 10 запаса на ответы клиникам.
             'max' => ['min_interval' => 30, 'daily' => 50, 'reply_reserve' => 10],
             'vk' => ['min_interval' => 45, 'daily' => 20],
