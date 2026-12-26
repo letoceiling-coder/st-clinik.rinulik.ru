@@ -58,6 +58,11 @@ docker run --rm \
             mkdir -p /vol/icons
             cp -a /src/icons/. /vol/icons/
         fi
+        # Ролики: переснятый файл с тем же именем должен заменить прежний.
+        if [ -d /src/media ]; then
+            mkdir -p /vol/media
+            cp -a /src/media/. /vol/media/
+        fi
         if [ -d /src/images/demo ]; then
             mkdir -p /vol/images/demo
             cp -a /src/images/demo/. /vol/images/demo/

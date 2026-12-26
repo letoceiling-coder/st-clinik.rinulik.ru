@@ -26,11 +26,33 @@ function ClinicConnect() {
     );
 }
 
+const CLINIC_VIDEOS = [
+    { src: '/media/help/kak-podklyuchit-kliniku.mp4', title: 'Как подключить клинику', length: '1,5 минуты' },
+    { src: '/media/help/kak-vesti-kabinet.mp4', title: 'Как вести кабинет клиники', length: '2 минуты' },
+];
+
+/** Видеоинструкции на странице вопросов: озвучка и субтитры уже вшиты в ролики. */
+function ClinicVideos() {
+    return (
+        <section className="stack" style={{ marginTop: 24, maxWidth: 720 }} aria-label="Видеоинструкции">
+            {CLINIC_VIDEOS.map((video) => (
+                <figure key={video.src} className="stack-sm" style={{ margin: 0 }}>
+                    <figcaption>
+                        <b>{video.title}</b> <span className="text-muted text-sm">· {video.length}</span>
+                    </figcaption>
+                    <video src={video.src} controls preload="metadata" playsInline aria-label={video.title} style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12, background: '#10231f' }} />
+                </figure>
+            ))}
+        </section>
+    );
+}
+
 export default function Page({ page }: { page: { slug: string; title: string; html: string; updated_at: string | null } }) {
     return (
         <article className="container page-head" style={{ paddingBottom: 'var(--space-16)' }}>
             <h1>{page.title}</h1>
             {page.updated_at ? <p className="text-muted text-sm" style={{ marginTop: 8 }}>Обновлено: {dateRu(page.updated_at)}</p> : null}
+            {page.slug === 'faq' ? <ClinicVideos /> : null}
             <div className="prose" style={{ marginTop: 24 }} dangerouslySetInnerHTML={{ __html: page.html }} />
             {page.slug === 'for-clinics' ? <ClinicConnect /> : null}
         </article>
