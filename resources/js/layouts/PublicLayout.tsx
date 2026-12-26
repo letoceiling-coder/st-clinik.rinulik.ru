@@ -139,6 +139,7 @@ function Footer() {
                             <ul>
                                 <li><Link href="/for-clinics">Подключить клинику</Link></li>
                                 <li><Link href="/login">Кабинет клиники</Link></li>
+                                <li><Link href="/faq">Вопросы и ответы</Link></li>
                             </ul>
                         </nav>
                     </>

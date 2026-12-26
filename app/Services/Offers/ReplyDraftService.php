@@ -41,6 +41,12 @@ class ReplyDraftService
     /** Темы, на которые ассистент не отвечает сам, что бы ни решила модель. */
     private const OPERATOR_TOPICS = '/оператор|менеджер|живо(й|го)\s+человек|позвон|перезвон|созвон|договор|сч[её]т(?!ч)|возврат|скидк|жалоб|претензи|персональн|не\s+могу\s+войти|парол/iu';
 
+    /** Сообщение клинике о передаче специалисту — со ссылкой на ответы, пока она ждёт. */
+    public static function handoffText(): string
+    {
+        return self::HANDOFF_TEXT.' Пока ждёте, загляните в ответы на частые вопросы: '.route('alias.faq');
+    }
+
     public function __construct(
         private readonly ReplyAssistantSettings $settings,
         private readonly OpenRouterChatClient $openRouter,
@@ -250,7 +256,7 @@ class ReplyDraftService
             return;
         }
 
-        $text = $handoff ? self::HANDOFF_TEXT : (string) $draft->draft;
+        $text = $handoff ? self::handoffText() : (string) $draft->draft;
         if (! $handoff && $this->autoReplies($draft->campaign_recipient_id) === 0) {
             $text = 'Я виртуальный помощник '.config('app.name').'. '.$text;
         }

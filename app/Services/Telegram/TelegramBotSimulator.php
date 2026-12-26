@@ -119,6 +119,7 @@ class TelegramBotSimulator
             '{org.name}' => $state['clinic'],
             '{offer_link}' => $state['link'] ?? url('/'),
             '{stop_link}' => '(личная ссылка отказа клиники)',
+            '{faq_link}' => route('alias.faq'),
         ]);
         try {
             $this->client->call('sendVideo', ['chat_id' => $chatId, 'video' => url((string) config('outreach.reply_video.path'))]);
@@ -138,7 +139,7 @@ class TelegramBotSimulator
     private function answer(string $chatId, array $state): void
     {
         $result = $this->replies->preview($state['history']);
-        $text = $result['answer'] ?? ReplyDraftService::HANDOFF_TEXT;
+        $text = $result['answer'] ?? ReplyDraftService::handoffText();
 
         $this->client->send($chatId, $text, [], self::KEYBOARD);
         if ($result['answer'] === null) {

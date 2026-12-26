@@ -157,6 +157,11 @@ export default function OfferClaim({ offer_token, clinic_name, organization_name
                 </ol>
 
                 <p className="text-sm text-center">
+                    <a href="/faq" className="link" target="_blank" rel="noopener">
+                        Возникли трудности? Вопросы и ответы
+                    </a>
+                </p>
+                <p className="text-sm text-center">
                     <Link href={`/offer/${offer_token}`} className="link">
                         Вернуться к предложению
                     </Link>

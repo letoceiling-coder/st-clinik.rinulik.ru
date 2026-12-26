@@ -77,7 +77,7 @@ class OutreachAutoReplyTest extends TestCase
         $this->inbound($recipient, 'А интеграция с 1С есть?');
         $this->inbound($recipient, 'И с МИС есть?');
 
-        $this->assertSame(ReplyDraftService::HANDOFF_TEXT, $this->outgoing()->sole()->text);
+        $this->assertSame(ReplyDraftService::handoffText(), $this->outgoing()->sole()->text);
         $this->assertTrue(OutreachReplyDraft::query()->where('status', OutreachReplyDraft::PENDING)->sole()->needs_human);
     }
 
@@ -87,7 +87,7 @@ class OutreachAutoReplyTest extends TestCase
 
         $this->inbound($this->recipient(), 'Можно скидку?');
 
-        $this->assertSame(ReplyDraftService::HANDOFF_TEXT, $this->outgoing()->sole()->text);
+        $this->assertSame(ReplyDraftService::handoffText(), $this->outgoing()->sole()->text);
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'openrouter.test'));
     }
 

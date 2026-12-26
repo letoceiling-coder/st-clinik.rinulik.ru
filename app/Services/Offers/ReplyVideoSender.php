@@ -143,6 +143,7 @@ class ReplyVideoSender
             '{offer_link}' => $link,
             '{stop_link}' => $link !== '' && filled($offer?->short_code) ? route('offer.stop', ['code' => $offer->short_code]) : '',
             '{org.name}' => (string) ($offer?->clinic?->name ?? ''),
+            '{faq_link}' => route('alias.faq'),
         ];
 
         $lines = [];
