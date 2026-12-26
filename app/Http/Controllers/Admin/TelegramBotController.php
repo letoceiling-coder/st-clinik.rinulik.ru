@@ -49,7 +49,7 @@ class TelegramBotController extends AdminController
         Audit::log("telegram_bot.{$status}", $telegramBotAdmin);
 
         $text = match ($status) {
-            TelegramBotAdmin::APPROVED => "Доступ одобрен. Сюда будут приходить уведомления.\n/links — ссылка подключения мессенджеров\n/status — состояние каналов",
+            TelegramBotAdmin::APPROVED => "Доступ одобрен. Сюда будут приходить уведомления.\n/links — ссылка подключения мессенджеров\n/status — состояние каналов\n/test — проверить путь клиента",
             TelegramBotAdmin::REJECTED => 'Заявка отклонена.',
             default => 'Доступ к уведомлениям отозван.',
         };

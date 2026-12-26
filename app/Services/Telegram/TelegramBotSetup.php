@@ -31,6 +31,7 @@ class TelegramBotSetup
             ['command' => 'auth_admin', 'description' => 'Запросить доступ к уведомлениям'],
             ['command' => 'links', 'description' => 'Ссылка подключения мессенджеров'],
             ['command' => 'status', 'description' => 'Какие каналы подключены'],
+            ['command' => 'test', 'description' => 'Проверить путь клиента'],
             ['command' => 'stop', 'description' => 'Отключить уведомления'],
         ]]);
         $this->client->call('setWebhook', [

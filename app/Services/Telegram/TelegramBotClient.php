@@ -44,8 +44,11 @@ class TelegramBotClient
         return is_array($result) ? $result : [];
     }
 
-    /** @param  list<list<array<string, string>>>  $buttons */
-    public function send(string $chatId, string $text, array $buttons = []): void
+    /**
+     * @param  list<list<array<string, string>>>  $buttons  кнопки под сообщением
+     * @param  list<list<string>>|null  $keyboard  клавиатура ответов; пустой список убирает её
+     */
+    public function send(string $chatId, string $text, array $buttons = [], ?array $keyboard = null): void
     {
         $params = [
             'chat_id' => $chatId,
@@ -54,6 +57,15 @@ class TelegramBotClient
         ];
         if ($buttons !== []) {
             $params['reply_markup'] = ['inline_keyboard' => $buttons];
+        }
+
+        if ($keyboard === []) {
+            $params['reply_markup'] = ['remove_keyboard' => true];
+        } elseif ($keyboard !== null) {
+            $params['reply_markup'] = [
+                'keyboard' => array_map(fn (array $row): array => array_map(fn (string $label): array => ['text' => $label], $row), $keyboard),
+                'resize_keyboard' => true,
+            ];
         }
 
         $this->call('sendMessage', $params);

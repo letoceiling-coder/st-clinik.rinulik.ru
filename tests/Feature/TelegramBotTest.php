@@ -2,9 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\City;
+use App\Models\OfferTemplate;
+use App\Models\OutreachMessage;
+use App\Models\ParsedOrganization;
+use App\Models\StopListEntry;
 use App\Models\TelegramBotAdmin;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Services\Offers\OfferService;
+use App\Services\Parser\ParsedOrganizationImporter;
 use Database\Seeders\FoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -82,6 +89,23 @@ class TelegramBotTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => str_contains((string) $r['text'], '***-4567') && ! str_contains((string) $r['text'], '123-45'));
+    }
+
+    public function test_client_path_simulation_does_not_touch_real_data(): void
+    {
+        config(['services.openrouter.api_key' => 'or_test']);
+        TelegramBotAdmin::query()->create(['chat_id' => '100', 'status' => TelegramBotAdmin::APPROVED, 'requested_at' => now()]);
+        $parsed = ParsedOrganization::factory()->create(['city_id' => (int) City::query()->where('name', 'Краснодар')->value('id')]);
+        app(OfferService::class)->createFor(app(ParsedOrganizationImporter::class)->import($parsed, null, false), OfferTemplate::factory()->create());
+
+        $this->command('/test');
+        $this->command('Присылайте, да');
+        $this->command('Нам это не интересно');
+
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'sendVideo'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'sendMessage') && str_contains((string) $r['text'], 'Это отказ'));
+        $this->assertSame(0, OutreachMessage::query()->count());
+        $this->assertSame(0, StopListEntry::query()->count());
     }
 
     private function command(string $text): void

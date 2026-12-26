@@ -168,6 +168,43 @@ class ReplyDraftService
     }
 
     /**
+     * Ответ ассистента на переписку без черновика и отправки — для проверки пути клиента в боте.
+     *
+     * @param  list<array{role: string, content: string}>  $history
+     * @return array{answer: string|null, reason: string|null} answer = null означает передачу оператору
+     */
+    public function preview(array $history): array
+    {
+        $config = $this->settings->get();
+        $question = (string) ($history[array_key_last($history)]['content'] ?? '');
+        if (! $config['enabled'] || $config['knowledge'] === '') {
+            return ['answer' => null, 'reason' => 'ассистент выключен или база знаний не заполнена'];
+        }
+        if (preg_match(self::OPERATOR_TOPICS, $question) === 1) {
+            return ['answer' => null, 'reason' => 'тема для оператора'];
+        }
+
+        $masker = new PersonalDataMasker;
+        $messages = [['role' => 'system', 'content' => $this->systemPrompt($config['knowledge'])]];
+        foreach ($history as $row) {
+            $messages[] = ['role' => $row['role'], 'content' => $masker->mask($row['content'])];
+        }
+
+        try {
+            $answer = $this->openRouter->complete($messages, $config['model'] ?: null);
+        } catch (Throwable $e) {
+            Log::warning('outreach.reply_preview_failed', ['error' => $e->getMessage()]);
+
+            return ['answer' => null, 'reason' => 'ассистент недоступен'];
+        }
+        if (str_contains($answer, self::HUMAN_MARK)) {
+            return ['answer' => null, 'reason' => 'в базе знаний нет ответа'];
+        }
+
+        return ['answer' => $masker->unmask(trim($answer)), 'reason' => null];
+    }
+
+    /**
      * Отправка текста оператором. Возвращает null при успехе, иначе причину для показа.
      */
     public function send(OutreachReplyDraft $draft, string $text, User $by): ?string

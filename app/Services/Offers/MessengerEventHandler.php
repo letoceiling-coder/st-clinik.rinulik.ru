@@ -193,7 +193,7 @@ class MessengerEventHandler
         }
     }
 
-    private function isRefusal(string $text): bool
+    public function isRefusal(string $text): bool
     {
         // Приветствие перед отказом и смайлы после него не должны мешать распознаванию.
         $core = (string) preg_replace('/^\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|доброго\s+времени\s+суток|привет)[\s,.!)]*/iu', '', $text);

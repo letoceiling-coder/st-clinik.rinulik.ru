@@ -21,6 +21,7 @@ class TelegramBotConversation
         private readonly TelegramBotClient $client,
         private readonly ParserMessengerClient $parser,
         private readonly MessengerOfferSender $messengers,
+        private readonly TelegramBotSimulator $simulator,
     ) {}
 
     /** @param  array<string, mixed>  $update */
@@ -40,7 +41,8 @@ class TelegramBotConversation
         }
 
         $chatId = (string) ($chat['id'] ?? '');
-        $command = strtolower((string) strtok(trim((string) ($message['text'] ?? '')), " @\n"));
+        $text = trim((string) ($message['text'] ?? ''));
+        $command = strtolower((string) strtok($text, " @\n"));
         if ($chatId === '') {
             return;
         }
@@ -53,11 +55,24 @@ class TelegramBotConversation
                 '/links' => $this->approvedOnly($chatId, $admin, fn () => $this->sendLink($chatId, $admin)),
                 '/status' => $this->approvedOnly($chatId, $admin, fn () => $this->sendStatus($chatId)),
                 '/stop' => $this->approvedOnly($chatId, $admin, fn () => $this->stop($chatId, $admin)),
-                default => $this->client->send($chatId, $this->help($admin)),
+                '/test' => $this->approvedOnly($chatId, $admin, fn () => $this->simulator->start($chatId)),
+                '/testend' => $this->approvedOnly($chatId, $admin, fn () => $this->simulator->stop($chatId)),
+                default => $this->other($chatId, $admin, $text),
             };
         } catch (Throwable $e) {
             Log::warning('telegram_bot.command_failed', ['command' => mb_substr($command, 0, 30), 'error' => $e->getMessage()]);
         }
+    }
+
+    private function other(string $chatId, ?TelegramBotAdmin $admin, string $text): void
+    {
+        if ($admin?->status === TelegramBotAdmin::APPROVED && $text !== '' && ! str_starts_with($text, '/') && $this->simulator->active($chatId)) {
+            $this->simulator->reply($chatId, mb_substr($text, 0, 1000));
+
+            return;
+        }
+
+        $this->client->send($chatId, $this->help($admin));
     }
 
     private function help(?TelegramBotAdmin $admin): string
@@ -66,7 +81,7 @@ class TelegramBotConversation
             return "Бот уведомлений МирКлиник.\nЧтобы получить доступ, отправьте /auth_admin — заявку рассмотрит администратор.";
         }
 
-        return "Команды:\n/links — ссылка для подключения мессенджеров\n/status — какие каналы сейчас подключены\n/stop — отключить уведомления";
+        return "Команды:\n/links — ссылка для подключения мессенджеров\n/status — какие каналы сейчас подключены\n/test — пройти путь клиента: рассылка, ответы, ассистент\n/stop — отключить уведомления";
     }
 
     /** @param  array<string, mixed>  $from */
