@@ -48,7 +48,7 @@ class PaymentController extends CabinetController
             ]);
 
         return $this->render($request, 'Cabinet/Payments', 'Тариф и платежи', [
-            'subscription' => $subscription ? [
+            'subscription' => (int) $subscription?->tariff?->price > 0 ? [
                 'tariff' => $subscription->tariff?->name,
                 'ends_at' => $subscription->ends_at->format('d.m.Y'),
                 'days_left' => (int) max(0, ceil(now()->diffInDays($subscription->ends_at, false))),

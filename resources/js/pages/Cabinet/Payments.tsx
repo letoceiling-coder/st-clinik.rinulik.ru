@@ -33,8 +33,10 @@ export default function Payments({
                         {subscription.is_trial ? 'Пробный период: ' : ''}тариф «{subscription.tariff}» до {subscription.ends_at} (осталось {subscription.days_left} дн.)
                         {subscription.is_trial ? ' По окончании выберите тариф ниже — автоматического списания не будет.' : ''}
                     </Alert>
+                ) : tariffs.length > 0 ? (
+                    <Alert tone="warning">Нет активной подписки. Выберите тариф для расширенных функций.</Alert>
                 ) : (
-                    <Alert tone="warning">Нет активной подписки. Выберите тариф для публикации и расширенных функций.</Alert>
+                    <Alert tone="success">Публикация в каталоге бесплатна и не ограничена по сроку. Платно только продвижение — по желанию.</Alert>
                 )}
                 {autorenew_available && subscription?.can_autorenew ? (
                     <form

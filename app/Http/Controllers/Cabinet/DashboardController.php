@@ -67,10 +67,11 @@ class DashboardController extends CabinetController
                 'documents_pending' => ClinicDocument::where('clinic_id', $branch->id)->where('status', 'pending')->count(),
                 'documents_rejected' => ClinicDocument::where('clinic_id', $branch->id)->where('status', 'rejected')->count(),
             ],
-            'subscription' => $subscription ? [
+            // У бесплатной публикации срока нет — показываем только платный тариф.
+            'subscription' => (int) $subscription?->tariff?->price > 0 ? [
                 'tariff' => $subscription->tariff?->name,
                 'ends_at' => $subscription->ends_at->format('d.m.Y'),
-                'days_left' => max(0, now()->diffInDays($subscription->ends_at, false)),
+                'days_left' => (int) max(0, ceil(now()->diffInDays($subscription->ends_at, false))),
             ] : null,
             // Имена и телефоны пациентов — только ролям, работающим с заявками.
             'recent_leads' => ! $this->can($request, CabinetAuthorization::ABILITY_MANAGE_OPERATIONS) ? [] : Lead::where('clinic_id', $branch->id)->with(['service:id,name', 'doctor:id,name'])->latest()->limit(5)->get()->map(fn ($l) => [

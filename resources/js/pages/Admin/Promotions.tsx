@@ -230,7 +230,7 @@ export default function AdminPromotions({ products, packages, prices, settings, 
 
             {tab === 'packages' ? (
                 <div className="stack-lg">
-                    <p className="text-sm text-muted">Пакет даёт право на публикацию клиники в каталоге. Буст и баннеры в пакет не входят.</p>
+                    <p className="text-sm text-muted">Публикация в каталоге бесплатна, поэтому пакеты публикации выключены. Буст и баннеры настраиваются отдельно.</p>
                     <form className="card stack" onSubmit={savePackage}>
                         <h2>Новый пакет публикации</h2>
                         <TextField label="Код" required value={packageForm.data.code} onChange={(e) => packageForm.setData('code', e.target.value)} hint="publish_1m, publish_6m, publish_12m" />

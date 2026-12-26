@@ -27,9 +27,11 @@ class ClinicSubscriptionService
             ->first();
     }
 
+    /** Публикация бесплатна: без подписки действует бесплатный тариф по умолчанию. */
     public function activeTariff(Clinic $clinic): ?Tariff
     {
-        return $this->activeSubscription($clinic)?->tariff;
+        return $this->activeSubscription($clinic)?->tariff
+            ?? Tariff::query()->where('is_default', true)->where('is_active', true)->where('price', 0)->first();
     }
 
     public function hasCatalogAccess(Clinic $clinic): bool
@@ -38,7 +40,7 @@ class ClinicSubscriptionService
             return true;
         }
 
-        $tariff = $this->activeTariff($clinic);
+        $tariff = $this->activeSubscription($clinic)?->tariff;
 
         return $tariff !== null && ($tariff->price > 0 || $tariff->is_default);
     }
@@ -216,7 +218,10 @@ class ClinicSubscriptionService
 
         foreach ($expired as $subscription) {
             $subscription->update(['status' => ClinicSubscription::STATUS_EXPIRED]);
-            $this->afterExpire($subscription->clinic);
+            // Окончание бесплатной подписки ничего не меняет: карточку не скрываем.
+            if ((int) $subscription->tariff?->price > 0) {
+                $this->afterExpire($subscription->clinic);
+            }
         }
 
         return $expired->count();
@@ -231,6 +236,7 @@ class ClinicSubscriptionService
         return ClinicSubscription::query()
             ->where('status', ClinicSubscription::STATUS_ACTIVE)
             ->whereBetween('ends_at', [$target, $end])
+            ->whereHas('tariff', fn ($query) => $query->where('price', '>', 0))
             ->with(['clinic.organization.owner', 'tariff'])
             ->get()
             ->filter(function (ClinicSubscription $subscription) use ($daysBefore): bool {

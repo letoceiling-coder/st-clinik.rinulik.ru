@@ -169,7 +169,7 @@ export default function CabinetPromotions({ products, active, orders, tbank_conf
         <>
             <PageHead
                 title="Продвижение"
-                text="Пакеты — право на публикацию клиники в каталоге. Буст и баннеры покупаются отдельно при активном пакете."
+                text="Публикация в каталоге бесплатна. Здесь — платное продвижение по желанию: подъём в каталоге и баннеры."
             />
             {flash?.success ? <p className="alert alert--success">{flash.success}</p> : null}
             {!tbank_configured ? <p className="alert alert--warning">Оплата временно недоступна: не настроен эквайринг Т‑Банка в центре интеграций.</p> : null}
