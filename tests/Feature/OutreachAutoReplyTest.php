@@ -135,6 +135,28 @@ class OutreachAutoReplyTest extends TestCase
         $this->assertSame(0, $this->outgoing()->count());
     }
 
+    public function test_same_message_from_two_events_is_stored_once(): void
+    {
+        $this->fakeServices('Здравствуйте!');
+        $recipient = $this->recipient();
+
+        foreach (['telegram.message.received', 'telegram.message.reply'] as $type) {
+            app(MessengerEventHandler::class)->handle(ParserEvent::query()->create([
+                'event_id' => 'dup-'.$type,
+                'type' => $type,
+                'source' => 'webhook',
+                'payload' => ['type' => $type, 'data' => [
+                    'chat' => ['id' => '555'],
+                    'message' => ['id' => '42', 'text' => 'Присылайте', 'outgoing' => false],
+                    'inReplyTo' => ['clientRef' => 'cr:'.$recipient->id],
+                ]],
+            ]));
+        }
+
+        $this->assertSame(1, OutreachMessage::query()->where('direction', 'in')->count());
+        $this->assertSame(1, (int) $recipient->refresh()->chat_reply_count);
+    }
+
     private function outgoing()
     {
         return OutreachMessage::query()->where('direction', 'out');

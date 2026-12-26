@@ -95,11 +95,12 @@ return [
     'rate_limits' => [
         'send' => [
             'telegram' => ['min_interval' => 30, 'daily' => 40],
-            'max' => ['min_interval' => 30, 'daily' => 30],
+            // Лимит парсера для MAX и WhatsApp — 60 в сутки: 50 на рассылку и 10 запаса на ответы клиникам.
+            'max' => ['min_interval' => 30, 'daily' => 50, 'reply_reserve' => 10],
             'vk' => ['min_interval' => 45, 'daily' => 20],
-            // WhatsApp выкидывает из сессии при частой отправке: пауза случайная, потолок ниже лимита парсера (30).
+            // WhatsApp выкидывает из сессии при частой отправке, поэтому пауза случайная и длинная.
             // reply_reserve — сверх daily только для ответов клиникам, рассылка этот запас не расходует.
-            'whatsapp' => ['min_interval' => 240, 'max_interval' => 600, 'daily' => 15, 'reply_reserve' => 10, 'reply_interval' => 30],
+            'whatsapp' => ['min_interval' => 240, 'max_interval' => 600, 'daily' => 50, 'reply_reserve' => 10, 'reply_interval' => 30],
             'email' => ['min_interval' => 0, 'daily' => 300],
         ],
         // Проверка «есть ли номер в мессенджере». Пауза случайная, от min_interval до max_interval секунд.

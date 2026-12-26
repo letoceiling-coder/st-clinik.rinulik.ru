@@ -74,6 +74,33 @@ class MessengerEventHandler
         $chatId = $this->chatIdFromInbound($type, $channel, $data, $message);
         $messageId = (string) ($message['id'] ?? '');
 
+        $store = fn () => $this->storeInbound($type, $channel, $data, $message, $text, $chatId, $messageId);
+        if ($messageId === '') {
+            $store();
+
+            return;
+        }
+
+        // Одно сообщение приходит несколькими событиями (.received и .reply, webhook и опрос) — под замком, по очереди.
+        Cache::lock("parser:inbound:{$channel}:{$chatId}:{$messageId}", 60)->block(10, function () use ($store, $channel, $chatId, $messageId): void {
+            $known = OutreachMessage::query()
+                ->where('direction', 'in')
+                ->where('channel', $channel)
+                ->where('message_id', $messageId)
+                ->when($chatId !== '', fn ($q) => $q->where('chat_id', $chatId))
+                ->exists();
+            if (! $known) {
+                $store();
+            }
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $message
+     */
+    private function storeInbound(string $type, string $channel, array $data, array $message, string $text, string $chatId, string $messageId): void
+    {
         $testOutbound = $this->resolveTestOutbound($data);
         if ($testOutbound !== null) {
             OutreachMessage::query()->create([
