@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Services\Assistant\OpenRouterProxy;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -30,7 +31,11 @@ class TelegramBotClient
         }
 
         try {
-            $response = $this->http()->post("https://api.telegram.org/bot{$token}/{$method}", $params);
+            // Напрямую связь с Telegram с сервера рвётся, поэтому запросы идут через те же прокси, что и OpenRouter.
+            $response = app(OpenRouterProxy::class)->send(
+                fn () => $this->http(),
+                fn (PendingRequest $http) => $http->post("https://api.telegram.org/bot{$token}/{$method}", $params),
+            );
         } catch (Throwable $e) {
             throw new RuntimeException('Telegram не ответил: '.mb_substr(str_replace($token, '***', $e->getMessage()), 0, 200));
         }
