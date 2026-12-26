@@ -46,11 +46,12 @@ class PriceController extends CabinetController
     public function import(Request $request, PriceListExcel $excel): RedirectResponse
     {
         $branch = $this->branch($request);
+        // Не `mimes`: по содержимому сервер видит часть .xlsx (в том числе наш образец) как application/octet-stream.
         $data = $request->validate([
-            'file' => 'required|file|mimes:xlsx|max:5120',
+            'file' => 'required|file|extensions:xlsx|max:5120',
         ], [
             'file.required' => 'Выберите Excel-файл (.xlsx).',
-            'file.mimes' => 'Поддерживается только формат .xlsx.',
+            'file.extensions' => 'Поддерживается только формат .xlsx.',
             'file.max' => 'Размер файла — не более 5 МБ.',
         ]);
 

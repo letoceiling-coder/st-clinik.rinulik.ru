@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Exception\OpenSpoutException;
 use OpenSpout\Reader\SheetInterface;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Writer\XLSX\Writer;
@@ -122,7 +123,14 @@ class PriceListExcel
         abort_unless(is_string($path) && $path !== '', 422, 'Не удалось прочитать файл.');
 
         $reader = new Reader;
-        $reader->open($path);
+
+        try {
+            $reader->open($path);
+        } catch (OpenSpoutException) {
+            $report['errors'][] = ['row' => 0, 'message' => 'Файл повреждён или это не Excel. Сохраните его в формате .xlsx.'];
+
+            return $report;
+        }
 
         try {
             $sheet = $this->resolveImportSheet($reader);
