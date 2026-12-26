@@ -54,6 +54,8 @@ class TelegramBotSimulator
         $this->save($chatId, [
             'clinic' => $offer->clinic->name,
             'first' => $first,
+            // Только просмотр: личная ссылка дала бы проверяющему подтвердить или удалить настоящую клинику.
+            'link' => route('offer.preview', ['code' => $offer->short_code]),
             'history' => [['role' => 'assistant', 'content' => $first]],
             'video' => false,
             'silent' => 0,
@@ -115,7 +117,7 @@ class TelegramBotSimulator
     {
         $text = strtr((string) config('outreach.reply_video.text'), [
             '{org.name}' => $state['clinic'],
-            '{offer_link}' => route('demo.cabinet'),
+            '{offer_link}' => $state['link'] ?? url('/'),
             '{stop_link}' => '(личная ссылка отказа клиники)',
         ]);
         try {
@@ -125,7 +127,7 @@ class TelegramBotSimulator
             $this->note($chatId, 'Ролик отправить не удалось, клинике он уходит вместе с этим текстом.');
         }
         $this->client->send($chatId, $text, [], self::KEYBOARD);
-        $this->note($chatId, 'Так клиника получает страницу после согласия. В проверке вместо личной ссылки — демо-кабинет. Теперь задайте вопрос.');
+        $this->note($chatId, 'Так клиника получает страницу после согласия. В проверке вместо личной ссылки — предпросмотр страницы. Теперь задайте вопрос.');
 
         $state['video'] = true;
         $state['history'][] = ['role' => 'assistant', 'content' => $text];

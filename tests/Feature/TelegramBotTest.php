@@ -98,8 +98,12 @@ class TelegramBotTest extends TestCase
         $parsed = ParsedOrganization::factory()->create(['city_id' => (int) City::query()->where('name', 'Краснодар')->value('id')]);
         app(OfferService::class)->createFor(app(ParsedOrganizationImporter::class)->import($parsed, null, false), OfferTemplate::factory()->create());
 
+        // Как на проде: демо-входы выключены.
+        config(['demo.enabled' => false]);
+
         $this->command('/test');
         $this->command('Присылайте, да');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'sendMessage') && str_contains((string) $r['text'], '/preview'));
         $this->command('Нам это не интересно');
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'sendVideo'));

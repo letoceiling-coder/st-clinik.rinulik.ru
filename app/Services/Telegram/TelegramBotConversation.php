@@ -60,7 +60,13 @@ class TelegramBotConversation
                 default => $this->other($chatId, $admin, $text),
             };
         } catch (Throwable $e) {
-            Log::warning('telegram_bot.command_failed', ['command' => mb_substr($command, 0, 30), 'error' => $e->getMessage()]);
+            // error, а не warning: уровень логов на проде не пропускает предупреждения.
+            Log::error('telegram_bot.command_failed', ['command' => mb_substr($command, 0, 30), 'error' => $e->getMessage()]);
+            try {
+                $this->client->send($chatId, 'Не получилось выполнить действие. Ошибка записана в журнал, попробуйте ещё раз позже.');
+            } catch (Throwable) {
+                // Telegram недоступен — причина уже в журнале.
+            }
         }
     }
 
