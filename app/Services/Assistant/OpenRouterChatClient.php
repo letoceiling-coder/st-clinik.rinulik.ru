@@ -11,7 +11,10 @@ use RuntimeException;
 
 class OpenRouterChatClient
 {
-    public function __construct(private readonly OpenRouterBudgetGuard $budget) {}
+    public function __construct(
+        private readonly OpenRouterBudgetGuard $budget,
+        private readonly OpenRouterProxy $proxy,
+    ) {}
 
     /**
      * @param  list<array<string, mixed>>  $messages
@@ -101,7 +104,10 @@ class OpenRouterChatClient
                 $this->budget->record($assembled['usage'] ?? null, 'chat');
                 $message = $assembled['message'];
             } else {
-                $response = $this->http($token)->post("{$base}/chat/completions", $payload);
+                $response = $this->proxy->send(
+                    fn () => $this->http($token),
+                    fn (PendingRequest $http) => $http->post("{$base}/chat/completions", $payload),
+                );
                 if (! $response->successful()) {
                     Log::warning('openrouter.chat_failed', [
                         'status' => $response->status(),
@@ -170,9 +176,10 @@ class OpenRouterChatClient
     private function postStream(string $url, string $token, array $payload, callable $onDelta): array
     {
         try {
-            $response = $this->http($token)
-                ->withOptions(['stream' => true])
-                ->post($url, $payload);
+            $response = $this->proxy->send(
+                fn () => $this->http($token),
+                fn (PendingRequest $http) => $http->withOptions(['stream' => true])->post($url, $payload),
+            );
         } catch (ConnectionException $e) {
             throw new RuntimeException('OpenRouter stream failed.', 0, $e);
         }
@@ -277,18 +284,12 @@ class OpenRouterChatClient
 
     private function http(string $token): PendingRequest
     {
-        $http = Http::withToken($token)
+        return Http::withToken($token)
             ->timeout(120)
             ->acceptJson()
             ->withHeaders([
                 'HTTP-Referer' => url('/'),
                 'X-Title' => config('app.name'),
             ]);
-
-        if (filled(config('services.openrouter.proxy'))) {
-            $http = $http->withOptions(['proxy' => (string) config('services.openrouter.proxy')]);
-        }
-
-        return $http;
     }
 }

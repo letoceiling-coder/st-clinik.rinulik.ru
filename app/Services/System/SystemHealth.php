@@ -2,8 +2,10 @@
 
 namespace App\Services\System;
 
+use App\Services\Assistant\OpenRouterProxy;
 use App\Services\Max\MaxBotClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -216,11 +218,10 @@ class SystemHealth
         if (! filled(config('services.openrouter.api_key'))) {
             return ['warn', 'ключ не задан', 'Ассистент работает только шаблонами.'];
         }
-        $http = Http::timeout(8)->acceptJson()->withToken((string) config('services.openrouter.api_key'));
-        if (filled(config('services.openrouter.proxy'))) {
-            $http = $http->withOptions(['proxy' => (string) config('services.openrouter.proxy')]);
-        }
-        $response = $http->get(rtrim((string) config('services.openrouter.base_url'), '/').'/key');
+        $response = app(OpenRouterProxy::class)->send(
+            fn () => Http::timeout(8)->acceptJson()->withToken((string) config('services.openrouter.api_key')),
+            fn (PendingRequest $http) => $http->get(rtrim((string) config('services.openrouter.base_url'), '/').'/key'),
+        );
 
         return $response->successful()
             ? ['ok', 'доступен']

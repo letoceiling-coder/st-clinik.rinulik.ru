@@ -402,7 +402,7 @@ MD,
             'fields' => [
                 'api_key' => ['label' => 'API-ключ (sk-or-…)', 'type' => 'password', 'secret' => true],
                 'base_url' => ['label' => 'Базовый URL API', 'type' => 'url', 'secret' => false, 'optional' => true, 'placeholder' => 'https://openrouter.ai/api/v1'],
-                'proxy' => ['label' => 'HTTP-прокси для запросов', 'type' => 'password', 'secret' => true, 'optional' => true, 'help' => 'Формат http://user:pass@host:port. Нужен, если OpenRouter недоступен с сервера.'],
+                'proxy' => ['label' => 'HTTP-прокси для запросов', 'type' => 'password', 'secret' => true, 'optional' => true, 'help' => 'Формат http://user:pass@host:port. Можно несколько через запятую: при сбое берётся следующий.'],
                 'chat_model' => ['label' => 'Модель диалога', 'type' => 'text', 'secret' => false, 'placeholder' => 'openai/gpt-4o-mini'],
                 'fallback_model' => ['label' => 'Резервная модель', 'type' => 'text', 'secret' => false, 'optional' => true, 'placeholder' => 'google/gemini-2.0-flash-001'],
                 'embedding_model' => ['label' => 'Модель эмбеддингов', 'type' => 'text', 'secret' => false, 'optional' => true, 'placeholder' => 'openai/text-embedding-3-small'],

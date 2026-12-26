@@ -2,6 +2,7 @@
 
 namespace App\Services\Integrations;
 
+use App\Services\Assistant\OpenRouterProxy;
 use App\Services\IntegrationSettings;
 use App\Services\Max\MaxBotClient;
 use App\Services\Payments\TBankAcquiringService;
@@ -396,14 +397,20 @@ class IntegrationChecker
         }
 
         $base = rtrim((string) ($v['base_url'] ?: 'https://openrouter.ai/api/v1'), '/');
+        $proxies = app(OpenRouterProxy::class);
+        $setting = (string) ($v['proxy'] ?? '');
+        $key = $proxies->send(
+            fn () => $this->http()->withToken((string) $v['api_key']),
+            fn (PendingRequest $request) => $request->get("{$base}/key"),
+            $setting,
+        );
         $http = $this->http()->withToken((string) $v['api_key']);
-        if (filled($v['proxy'] ?? null)) {
-            $http = $http->withOptions(['proxy' => (string) $v['proxy']]);
+        $working = $proxies->working($setting);
+        if ($working !== null) {
+            $http = $http->withOptions(['proxy' => $working]);
         }
-
-        $key = $http->get("{$base}/key");
         if ($key->status() === 403 && str_contains($key->body(), 'security policy')) {
-            return CheckResult::fail('OpenRouter блокирует запросы с IP сервера (Access denied by security policy). Укажите HTTP-прокси за пределами РФ.');
+            return CheckResult::fail('OpenRouter блокирует запросы (Access denied by security policy). Укажите HTTP-прокси за пределами РФ; если он указан, замените адрес.');
         }
         if ($key->status() === 401) {
             return CheckResult::fail('OpenRouter отклонил ключ.');
@@ -427,6 +434,9 @@ class IntegrationChecker
             ['label' => 'Израсходовано', 'value' => '$'.number_format((float) $key->json('data.usage'), 2)],
             ['label' => 'Лимит ключа', 'value' => $key->json('data.limit') === null ? 'без лимита' : '$'.number_format((float) $key->json('data.limit'), 2), 'ok' => $key->json('data.limit') !== null],
         ];
+        if ($working !== null) {
+            $details[] = ['label' => 'Рабочий прокси', 'value' => $proxies->label($working)];
+        }
 
         $allFound = true;
         foreach (['chat_model' => 'Модель диалога', 'fallback_model' => 'Резервная модель', 'embedding_model' => 'Модель эмбеддингов'] as $field => $label) {

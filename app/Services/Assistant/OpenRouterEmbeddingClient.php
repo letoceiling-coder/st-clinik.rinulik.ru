@@ -2,13 +2,17 @@
 
 namespace App\Services\Assistant;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class OpenRouterEmbeddingClient
 {
-    public function __construct(private readonly OpenRouterBudgetGuard $budget) {}
+    public function __construct(
+        private readonly OpenRouterBudgetGuard $budget,
+        private readonly OpenRouterProxy $proxy,
+    ) {}
 
     /** @return list<float> */
     public function embed(string $text): array
@@ -23,22 +27,19 @@ class OpenRouterEmbeddingClient
         $base = rtrim((string) config('services.openrouter.base_url', 'https://openrouter.ai/api/v1'), '/');
         $model = (string) config('services.openrouter.embedding_model', 'openai/text-embedding-3-small');
 
-        $http = Http::withToken((string) $token)
-            ->timeout(45)
-            ->acceptJson()
-            ->withHeaders([
-                'HTTP-Referer' => url('/'),
-                'X-Title' => config('app.name'),
-            ]);
-
-        if (filled(config('services.openrouter.proxy'))) {
-            $http = $http->withOptions(['proxy' => (string) config('services.openrouter.proxy')]);
-        }
-
-        $response = $http->post("{$base}/embeddings", [
-            'model' => $model,
-            'input' => mb_substr(trim($text), 0, 8000),
-        ]);
+        $response = $this->proxy->send(
+            fn () => Http::withToken((string) $token)
+                ->timeout(45)
+                ->acceptJson()
+                ->withHeaders([
+                    'HTTP-Referer' => url('/'),
+                    'X-Title' => config('app.name'),
+                ]),
+            fn (PendingRequest $http) => $http->post("{$base}/embeddings", [
+                'model' => $model,
+                'input' => mb_substr(trim($text), 0, 8000),
+            ]),
+        );
 
         if (! $response->successful()) {
             Log::warning('openrouter.embedding_failed', [
