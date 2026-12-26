@@ -126,7 +126,7 @@ class OutreachWatchdog
             $last = CampaignRecipient::query()->where('channel', $channel)->max('sent_at');
             if ($last !== null && now()->parse($last)->lt(now()->subHours(self::STALL_HOURS))) {
                 $alerts += $this->once("stall:{$channel}", self::STALL_HOURS, "{$label}: отправка стоит",
-                    "Ничего не уходило с ".now()->parse($last)->format('d.m H:i').", в очереди: {$due}.");
+                    'Ничего не уходило с '.now()->parse($last)->format('d.m H:i').", в очереди: {$due}.");
             }
         }
 
