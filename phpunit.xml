@@ -33,5 +33,6 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="OUTREACH_REPLY_VIDEO" value="false"/>
+        <env name="OUTREACH_PAUSED_CHANNELS" value=""/>
     </php>
 </phpunit>

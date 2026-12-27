@@ -102,6 +102,16 @@ class OutreachWatchdog
     {
         $alerts = 0;
         foreach (self::CHANNELS as $channel => $label) {
+            // Первые сообщения отключены, но ответы клиникам всё равно требуют подключённого аккаунта.
+            if (in_array($channel, (array) config('outreach.paused_channels', []), true)) {
+                if (! $this->sender->available($channel)) {
+                    $alerts += $this->once("down:{$channel}", 24, "{$label}: канал отключён",
+                        'Ответы клиникам не уходят. Подключите аккаунт в парсере.');
+                }
+
+                continue;
+            }
+
             $due = CampaignRecipient::query()
                 ->whereHas('campaign', fn ($q) => $q->where('status', 'running')->where('strategy', 'chain'))
                 ->where('channel', $channel)

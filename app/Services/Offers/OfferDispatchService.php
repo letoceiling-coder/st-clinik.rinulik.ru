@@ -61,7 +61,10 @@ class OfferDispatchService
         $last = $offer->recipients()->latest('id')->get()->unique('channel')->keyBy('channel');
 
         return collect([...self::AUTO, ...self::MANUAL])->map(function (string $channel) use ($offer, $last): array {
-            $messenger = in_array($channel, self::MESSENGER, true) && $this->messenger->available($channel);
+            // В отключённом для первых сообщений канале менеджер пишет сам, со своего телефона.
+            $messenger = in_array($channel, self::MESSENGER, true)
+                && ! in_array($channel, (array) config('outreach.paused_channels', []), true)
+                && $this->messenger->available($channel);
             $contact = $messenger ? $this->messengerContact($offer->clinic, $channel) : $this->campaigns->contactFor($offer->clinic, $channel);
             $noContactReason = $messenger ? 'Нет контакта для отправки' : 'Нет подходящего контакта в карточке.';
             $reason = match (true) {

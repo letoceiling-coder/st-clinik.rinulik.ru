@@ -9,6 +9,9 @@ return [
         'spacing_max' => 60,
         'priority' => ['telegram', 'whatsapp', 'max', 'vk'],
     ],
+    // Каналы, куда первые сообщения не отправляются; ответы клиникам идут как обычно.
+    // WhatsApp отвязывает устройство прямо во время рассылки незнакомым номерам.
+    'paused_channels' => array_values(array_filter(array_map('trim', explode(',', (string) env('OUTREACH_PAUSED_CHANNELS', 'whatsapp'))))),
     // Первое сообщение в мессенджере уходит без ссылок; страница КП, ссылка отказа и ролик — после ответа клиники.
     'link_after_reply' => (bool) env('OUTREACH_LINK_AFTER_REPLY', true),
     // Короткий ролик со ссылкой на страницу КП после первого ответа клиники в мессенджере (один раз на клинику).

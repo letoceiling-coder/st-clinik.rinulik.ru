@@ -190,6 +190,46 @@ class OutreachChainStage5Test extends TestCase
         $this->assertSame('failed', $campaign->recipients()->where('channel', 'whatsapp')->value('status'));
     }
 
+    public function test_paused_channel_passes_turn_to_next_channel_without_sending(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-26 12:00', 'Europe/Moscow'));
+        config(['outreach.paused_channels' => ['whatsapp']]);
+        Http::fake(['https://parser.test/*' => Http::response([])]);
+
+        $clinic = $this->chainClinic();
+        $this->phoneContact($clinic, '+79001111111', ['whatsapp' => true]);
+        OrganizationContact::query()->create(['clinic_id' => $clinic->id, 'type' => 'vk', 'value' => 'vkuser', 'check_status' => 'ok', 'checked_at' => now()]);
+        $campaign = $this->chainCampaign([$clinic->id]);
+        app(CampaignService::class)->build($campaign, null);
+        $campaign->update(['status' => 'running', 'started_at' => now()]);
+
+        app(OutreachChainRunner::class)->runOnce();
+
+        $this->assertSame('skipped', $campaign->recipients()->where('channel', 'whatsapp')->value('status'));
+        $this->assertNotSame('waiting', $campaign->recipients()->where('channel', 'vk')->value('status'));
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/whatsapp/'));
+    }
+
+    public function test_paused_channel_keeps_the_only_step_queued(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-26 12:00', 'Europe/Moscow'));
+        config(['outreach.paused_channels' => ['whatsapp']]);
+        Http::fake();
+
+        $clinic = $this->chainClinic();
+        $this->phoneContact($clinic, '+79001111111', ['whatsapp' => true]);
+        $campaign = $this->chainCampaign([$clinic->id]);
+        app(CampaignService::class)->build($campaign, null);
+        $campaign->update(['status' => 'running', 'started_at' => now()]);
+
+        $result = app(OutreachChainRunner::class)->runOnce();
+
+        $this->assertSame(0, $result['sent']);
+        $this->assertSame('queued', $campaign->recipients()->where('channel', 'whatsapp')->value('status'));
+        $this->assertSame('running', $campaign->fresh()->status);
+        Http::assertNothingSent();
+    }
+
     public function test_gate_in_test_mode_skips_non_allowlisted_contact_without_http(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-10-26 12:00', 'Europe/Moscow'));

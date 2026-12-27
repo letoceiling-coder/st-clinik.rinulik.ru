@@ -19,6 +19,8 @@ class OutreachChainRunner
 
     private const LONG_WAIT_SECONDS = 900;
 
+    private const PAUSED_REASON = 'Первые сообщения в этом канале отключены';
+
     public function __construct(
         private readonly CampaignService $campaigns,
         private readonly MessengerOfferSender $messenger,
@@ -34,6 +36,7 @@ class OutreachChainRunner
     public function runOnce(): array
     {
         $this->stopAnsweredChains();
+        $this->passPausedSteps();
         $sent = $this->deliverDueEmails();
         if ($sent >= 20) {
             return ['sent' => $sent, 'reason' => null];
@@ -51,7 +54,7 @@ class OutreachChainRunner
         $candidates = CampaignRecipient::query()
             ->whereHas('campaign', fn ($q) => $q->where('status', 'running')->where('strategy', 'chain'))
             ->where('status', 'queued')
-            ->whereNotIn('channel', Campaign::AUTO_CHANNELS)
+            ->whereNotIn('channel', [...Campaign::AUTO_CHANNELS, ...$this->pausedChannels()])
             ->where(function ($q): void {
                 $q->whereNull('available_at')->orWhere('available_at', '<=', now());
             })
@@ -127,6 +130,59 @@ class OutreachChainRunner
         };
 
         return ['sent' => $sent, 'reason' => $reason];
+    }
+
+    /**
+     * Шаг в отключённом канале уступает очередь следующему каналу клиники. Если другого канала нет,
+     * шаг остаётся в очереди и уйдёт, когда канал снова включат.
+     */
+    private function passPausedSteps(): void
+    {
+        $paused = $this->pausedChannels();
+        if ($paused === []) {
+            return;
+        }
+
+        $rows = CampaignRecipient::query()
+            ->whereHas('campaign', fn ($q) => $q->where('status', 'running')->where('strategy', 'chain'))
+            ->where('status', 'queued')
+            ->whereIn('channel', $paused)
+            ->whereExists(function ($q) use ($paused): void {
+                $q->selectRaw('1')->from('campaign_recipients as later')
+                    ->whereColumn('later.campaign_id', 'campaign_recipients.campaign_id')
+                    ->whereColumn('later.clinic_id', 'campaign_recipients.clinic_id')
+                    ->where('later.status', 'waiting')
+                    ->whereNotIn('later.channel', $paused);
+            })
+            ->with('clinic')
+            ->orderBy('id')
+            ->limit(200)
+            ->get();
+
+        $delayHours = (int) config('outreach.chain.step_delay_hours', 72);
+        foreach ($rows as $row) {
+            $row->update(['status' => 'skipped', 'error' => self::PAUSED_REASON]);
+            $chain = CampaignRecipient::query()
+                ->where('campaign_id', $row->campaign_id)
+                ->where('clinic_id', $row->clinic_id)
+                ->whereNotNull('chain_position');
+            // Если клинике уже писали в другой канал, пауза между шагами сохраняется.
+            $lastSent = (clone $chain)->whereNotNull('sent_at')->latest('sent_at')->first()?->sent_at;
+            $next = $chain->where('status', 'waiting')->whereNotIn('channel', $paused)->orderBy('chain_position')->first();
+            $next?->update([
+                'status' => 'queued',
+                'available_at' => $lastSent === null ? now() : now()->max($lastSent->copy()->addHours($delayHours)),
+            ]);
+            if ($row->clinic !== null) {
+                $this->outreachStatus->refresh($row->clinic);
+            }
+        }
+    }
+
+    /** @return list<string> */
+    private function pausedChannels(): array
+    {
+        return array_values((array) config('outreach.paused_channels', []));
     }
 
     private function deliverDueEmails(): int
