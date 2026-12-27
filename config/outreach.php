@@ -88,7 +88,8 @@ return [
     'presence_sweep' => [
         'enabled' => (bool) env('OUTREACH_PRESENCE_SWEEP', true),
         'hours' => [9, 21],
-        'channels' => ['max', 'telegram', 'whatsapp'],
+        // WhatsApp не проверяется фоном: массовые запросы номеров приводят к отвязке устройства.
+        'channels' => ['max', 'telegram'],
     ],
     'metric_min' => [
         'views_30d' => 30,

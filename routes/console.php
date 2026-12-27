@@ -28,7 +28,7 @@ Schedule::command('outreach:process-deletions')->dailyAt('04:40')->withoutOverla
 Schedule::command('outreach:run-chains')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('outreach:watch')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 // Проверка мобильных номеров клиник в мессенджерах: у каждого канала свой процесс и свой темп (MAX — 30–40 с на номер).
-foreach (['max', 'telegram', 'whatsapp'] as $presenceChannel) {
+foreach ((array) config('outreach.presence_sweep.channels') as $presenceChannel) {
     Schedule::command("outreach:presence-sweep {$presenceChannel} --minutes=9")->everyTenMinutes()->withoutOverlapping(30)->runInBackground()->onOneServer();
 }
 Schedule::command('outreach:refresh-statuses --only-active')->hourly()->withoutOverlapping()->onOneServer();
