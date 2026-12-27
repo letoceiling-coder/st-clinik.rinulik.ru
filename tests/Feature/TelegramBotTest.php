@@ -91,6 +91,21 @@ class TelegramBotTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains((string) $r['text'], '***-4567') && ! str_contains((string) $r['text'], '123-45'));
     }
 
+    public function test_status_shows_which_channels_are_really_connected(): void
+    {
+        TelegramBotAdmin::query()->create(['chat_id' => '100', 'status' => TelegramBotAdmin::APPROVED, 'requested_at' => now()]);
+        Http::fake([
+            'https://parser.test/api/v1/connections' => Http::response(['max' => [['id' => 'max1', 'status' => 'authorized']]]),
+            'https://parser.test/api/v1/telegram/status' => Http::response(['connected' => false]),
+            'https://parser.test/api/v1/whatsapp/profiles' => Http::response(['profiles' => [['id' => 'wa1', 'status' => 'disconnected', 'connected' => false]]]),
+        ]);
+
+        $this->command('/status');
+
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'sendMessage')
+            && (string) $r['text'] === "Telegram: не подключён\nWhatsApp: не подключён\nMAX: подключён\nВКонтакте: не подключён");
+    }
+
     public function test_client_path_simulation_does_not_touch_real_data(): void
     {
         config(['services.openrouter.api_key' => 'or_test']);

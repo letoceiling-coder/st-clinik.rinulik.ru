@@ -181,7 +181,7 @@ class TelegramBotConversation
     {
         $lines = [];
         foreach (['telegram' => 'Telegram', 'whatsapp' => 'WhatsApp', 'max' => 'MAX', 'vk' => 'ВКонтакте'] as $key => $label) {
-            $lines[] = $label.': '.($this->messengers->available($key) !== null ? 'подключён' : 'не подключён');
+            $lines[] = $label.': '.($this->messengers->available($key) ?'подключён' : 'не подключён');
         }
 
         $this->client->send($chatId, implode("\n", $lines));
