@@ -29,6 +29,12 @@ function ClinicConnect() {
 const CLINIC_VIDEOS = [
     { src: '/media/help/kak-podklyuchit-kliniku.mp4', title: 'Как подключить клинику', length: '1,5 минуты' },
     { src: '/media/help/kak-vesti-kabinet.mp4', title: 'Как вести кабинет клиники', length: '2 минуты' },
+    { src: '/media/help/uslugi-i-ceny.mp4', title: 'Как добавить услуги и цены из Excel', length: '45 секунд' },
+    { src: '/media/help/vrachi-i-raspisanie.mp4', title: 'Врачи и расписание', length: '35 секунд' },
+    { src: '/media/help/novaya-zayavka.mp4', title: 'Что делать с новой заявкой', length: '35 секунд' },
+    { src: '/media/help/otvety-na-otzyvy.mp4', title: 'Как отвечать на отзывы', length: '30 секунд' },
+    { src: '/media/help/vosstanovlenie-vhoda.mp4', title: 'Как восстановить вход', length: '30 секунд' },
+    { src: '/media/help/nastroyka-uvedomleniy.mp4', title: 'Как настроить уведомления', length: '30 секунд' },
 ];
 
 /** Видеоинструкции на странице вопросов: озвучка и субтитры уже вшиты в ролики. */
